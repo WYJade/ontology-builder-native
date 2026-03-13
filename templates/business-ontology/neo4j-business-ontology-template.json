@@ -1,63 +1,60 @@
 {
   "meta": {
     "name": "Business Ontology Template",
-    "version": "v1.0",
+    "version": "v2.0",
     "status": "template",
     "description": "Reference structure for optional business ontology JSON export; Neo4j remains the default runtime storage.",
     "notes": [
-      "Business node labels must come from top ontology node names.",
-      "Relationship type must reuse a top-level relation category defined in the top ontology.",
-      "relation_name is an optional edge property for more specific business wording.",
-      "This template keeps the minimal business structure and does not require uuid fields by default.",
+      "Business node type must come from top ontology classes[].id.",
+      "Edge type must reuse one relation category from top ontology relation_categories[].name.",
+      "relation_name is optional and must be stored in edges[].properties.relation_name.",
+      "TopOntology node is not required in business ontology graph.",
       "Use this file when the user explicitly requests JSON save or JSON snapshot export."
     ]
   },
+  "stability_contract": {
+    "node_type_source": "top_ontology.classes[].id",
+    "edge_type_source": "top_ontology.relation_categories[].name",
+    "relation_name_location": "edges[].properties.relation_name",
+    "top_ontology_node_required": false
+  },
   "nodes": [
     {
-      "labels": [
-        "<TopOntologyNodeName>"
-      ],
+      "id": "<StableNodeId_Entity>",
+      "type": "<TopClassId>",
       "properties": {
         "name": "<BusinessEntityName>",
         "description": "<Business description>",
+        "content": "<Business context content>",
         "source": "<code|doc|db|api>"
       }
     },
     {
-      "labels": [
-        "<TopOntologyNodeName>"
-      ],
+      "id": "<StableNodeId_Process>",
+      "type": "<TopClassId>",
       "properties": {
         "name": "<BusinessProcessName>",
         "description": "<Process description>",
+        "content": "<Process context content>",
         "source": "<code|doc|db|api>"
       }
     }
   ],
-  "relationships": [
+  "edges": [
     {
-      "type": "<TopLevelRelationCategory>",
-      "relation_name": "<OptionalBusinessRelationName>",
+      "id": "<StableEdgeId>",
+      "type": "<TopRelationCategoryName>",
+      "from": "<StableNodeId_Entity>",
+      "to": "<StableNodeId_Process>",
       "description": "<Relationship description>",
-      "start": {
-        "labels": [
-          "<TopOntologyNodeName>"
-        ],
-        "properties": {
-          "name": "<StartNodeName>"
-        }
-      },
-      "end": {
-        "labels": [
-          "<TopOntologyNodeName>"
-        ],
-        "properties": {
-          "name": "<EndNodeName>"
-        }
-      },
       "properties": {
+        "relation_name": "<OptionalBusinessRelationName>",
         "source": "<code|doc|db|api>"
       }
     }
-  ]
+  ],
+  "validation": {
+    "status": "<pass|warning|fail>",
+    "warnings": []
+  }
 }

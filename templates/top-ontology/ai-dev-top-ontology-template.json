@@ -1,356 +1,335 @@
 {
   "meta": {
-    "name": "AI Dev Top Ontology (Current)",
-    "version": "v1.1",
-    "date": "2026-03-09",
-    "status": "draft_current",
-    "notes": [
-      "This file represents the current top ontology schema, not WMS business ontology instance data.",
-      "Neo4j is the default runtime storage and confirmation carrier; this JSON file is a schema reference and optional export format.",
-      "In v1, all top classes share only three properties: name, description, and content.",
-      "Concrete WMS content should be recorded in the business ontology, not directly in this top ontology.",
-      "Top ontology defines the allowed class boundaries and relation categories; business ontology reuses them with concrete relation_name values."
+    "ontology_name": "AI Dev Top Ontology",
+    "version": "v2.0",
+    "status": "ready_for_import",
+    "description": "Minimal, logical top ontology instance for AI-assisted engineering analysis and Neo4j import."
+  },
+  "stability_contract": {
+    "storage_model": "top_class_graph_only",
+    "persist_top_ontology_node": false,
+    "persist_has_class_relation": false,
+    "persist_relation_category_nodes": false,
+    "relation_categories_role": "schema_dictionary_only",
+    "expected_counts": {
+      "top_class_count": 8,
+      "top_relation_count": 12
+    },
+    "strict_rules": [
+      "relations[].source and relations[].target must reference classes[].id",
+      "relations[].type must reuse relation_categories[].name",
+      "no extra relation edge types are allowed outside relation_categories[].name"
     ]
   },
+  "instance_property_schema": {
+    "required_keys": [
+      "name",
+      "description",
+      "content"
+    ]
+  },
+  "common_optional_metadata_keys": [
+    "identifier",
+    "creator",
+    "modified",
+    "source"
+  ],
   "classes": [
     {
       "id": "system",
       "name": "System",
-      "definition": "Represents a complete software system and serves as the highest structural carrier of engineering organization and system semantics.",
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "description": "Represents a complete software system as the highest boundary.",
+      "content": "Owns projects and defines global system boundary and semantics."
     },
     {
       "id": "project",
       "name": "Project",
-      "definition": "Represents an engineering unit within a system that can be organized, developed, built, or deployed independently.",
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "description": "Represents an independent engineering unit inside a system.",
+      "content": "Can be developed, built, and deployed with clear ownership boundary."
     },
     {
       "id": "module",
       "name": "Module",
-      "definition": "Represents a stable implementation unit within a project that carries specific responsibilities and bridges code structure with system semantics.",
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "description": "Represents a stable implementation unit inside a project.",
+      "content": "Carries specific responsibilities and bridges code structure with business semantics."
     },
     {
       "id": "business_object",
       "name": "Business Object",
-      "definition": "A business semantic subject that the system directly processes, identifies, circulates, or assigns states to.",
-      "boundaries": [
-        "It is not equivalent to implementation carriers such as tables, classes, DTOs, interface schemas, or UI components."
-      ],
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "description": "Business semantic subject directly processed by the system.",
+      "content": "Not equivalent to table/class/DTO/API schema/UI component."
     },
     {
       "id": "business_process",
       "name": "Business Process",
-      "definition": "A long-term stable first-level processing behavior used to express how the system performs business actions and drives state transitions.",
-      "boundaries": [
-        "The top ontology keeps only first-level stable process types.",
-        "It does not descend directly into fine-grained workflow steps."
-      ],
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ],
-      "notes": [
-        "In v1, detailed process descriptions may be written directly into content to express process goals, major steps, preconditions, key branches, and related state transition notes."
-      ]
+      "description": "Stable first-level business behavior that drives actions and transitions.",
+      "content": "Keeps only first-level stable process types; fine-grained steps stay in business ontology."
     },
     {
       "id": "source_artifact",
-      "name": "SourceArtifact",
-      "definition": "A stable semantic information carrier that the system records, holds, transmits, references, or accumulates during business processing, and that connects business objects with business processes through input and output information.",
-      "boundaries": [
-        "It is not equivalent to concrete implementation forms such as database fields, message payloads, file entities, or form fields.",
-        "The top ontology keeps only stable and reusable source artifact types, not one-off temporary data."
-      ],
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "name": "Source Artifact",
+      "description": "Stable information carrier referenced or produced during processing.",
+      "content": "Not concrete field-level implementation; used to connect process and object semantics."
     },
     {
       "id": "state",
       "name": "State",
-      "definition": "A key phase in the lifecycle of an object or process, used to express the current position, allowed actions, and possible next transitions.",
-      "boundaries": [
-        "The top ontology confirms state as a meta-class, but does not require all state values to be exhaustively enumerated in v1."
-      ],
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ],
-      "notes": [
-        "Even if business process details are written into content, state nodes should still be kept in v1 and should not be omitted.",
-        "In v1, state nodes may be modeled coarsely and sparsely, but should not collapse into pure text descriptions."
-      ]
+      "description": "Lifecycle phase of an object or process.",
+      "content": "Can be modeled coarsely in v1 but should remain explicit nodes, not only text."
     },
     {
       "id": "rule",
       "name": "Rule",
-      "definition": "A semantic unit of judgment that imposes stable constraints on object behavior, process progression, state transitions, or conditional decisions.",
-      "boundaries": [
-        "The top ontology keeps only stable business constraints and key system constraints."
-      ],
-      "properties": [
-        "name",
-        "description",
-        "content"
-      ]
+      "description": "Stable judgment or constraint unit for validation and decisions.",
+      "content": "Constrains object behavior, process progression, and state transitions."
     }
   ],
+  "class_extra_property_schema": {
+    "system": {
+      "optional_keys": []
+    },
+    "project": {
+      "optional_keys": []
+    },
+    "module": {
+      "optional_keys": []
+    },
+    "business_object": {
+      "optional_keys": [
+        "notation",
+        "alt_labels"
+      ]
+    },
+    "business_process": {
+      "optional_keys": [
+        "process_type",
+        "is_executable",
+        "is_closed"
+      ]
+    },
+    "source_artifact": {
+      "optional_keys": [
+        "generated_at_time",
+        "was_attributed_to",
+        "was_derived_from"
+      ]
+    },
+    "state": {
+      "optional_keys": []
+    },
+    "rule": {
+      "optional_keys": [
+        "decision_question",
+        "allowed_answers",
+        "hit_policy",
+        "aggregation",
+        "rule_expression"
+      ]
+    }
+  },
+  "extra_property_definitions": {
+    "identifier": {
+      "type": "string",
+      "description": "Stable identifier for governance and cross-system references."
+    },
+    "creator": {
+      "type": "string",
+      "description": "Responsible role, team, or system that created the instance."
+    },
+    "modified": {
+      "type": "string",
+      "description": "Last modified timestamp in ISO 8601 format."
+    },
+    "source": {
+      "type": "string",
+      "description": "Source reference for traceability."
+    },
+    "notation": {
+      "type": "string",
+      "description": "Canonical domain code or notation for the business object."
+    },
+    "alt_labels": {
+      "type": "string[]",
+      "description": "Alternative labels or aliases used for the same business object."
+    },
+    "process_type": {
+      "type": "string",
+      "description": "Process classification (for example None/Public/Private).",
+      "allowed_values": [
+        "None",
+        "Public",
+        "Private"
+      ]
+    },
+    "is_executable": {
+      "type": "boolean",
+      "description": "Whether the process is executable by an engine."
+    },
+    "is_closed": {
+      "type": "boolean",
+      "description": "Whether the process is modeled as closed."
+    },
+    "generated_at_time": {
+      "type": "string",
+      "description": "Timestamp when a source artifact was generated."
+    },
+    "was_attributed_to": {
+      "type": "string",
+      "description": "Agent, role, or system attributed for producing the artifact."
+    },
+    "was_derived_from": {
+      "type": "string",
+      "description": "Upstream source reference from which the artifact is derived."
+    },
+    "decision_question": {
+      "type": "string",
+      "description": "Decision question that the rule answers."
+    },
+    "allowed_answers": {
+      "type": "string",
+      "description": "Allowed answer space for the decision context."
+    },
+    "hit_policy": {
+      "type": "string",
+      "description": "Rule hit policy (for example UNIQUE/FIRST/PRIORITY/ANY/COLLECT).",
+      "allowed_values": [
+        "UNIQUE",
+        "FIRST",
+        "PRIORITY",
+        "ANY",
+        "COLLECT"
+      ]
+    },
+    "aggregation": {
+      "type": "string",
+      "description": "Aggregation function when hit policy is COLLECT (for example SUM/COUNT/MIN/MAX).",
+      "allowed_values": [
+        "SUM",
+        "COUNT",
+        "MIN",
+        "MAX"
+      ]
+    },
+    "rule_expression": {
+      "type": "string",
+      "description": "Executable or declarative logic expression for the rule."
+    }
+  },
   "relation_categories": [
     {
       "name": "composition",
-      "display_name": "组成",
-      "definition": "Represents a stable whole-part or structural composition relationship.",
-      "business_ontology_usage": "Use this as relationship type when the business relation is essentially a composition; put the concrete wording into relation_name."
+      "description": "Whole-part or structural composition relation."
     },
     {
       "name": "ownership",
-      "display_name": "归属",
-      "definition": "Represents belonging, attachment, containment boundary, responsibility boundary, or lifecycle attribution.",
-      "business_ontology_usage": "Use this when one concept belongs to, is attached to, or is categorized under another concept."
+      "description": "Belonging, attribution, containment, or responsibility relation."
     },
     {
       "name": "flow",
-      "display_name": "流转",
-      "definition": "Represents movement, transition, handoff, or progression of an object, source artifact, or state in a process context.",
-      "business_ontology_usage": "Use this when something changes stage, moves through steps, or transitions across lifecycle positions."
+      "description": "Transition or progression relation in lifecycle or process context."
     },
     {
       "name": "dependency",
-      "display_name": "依赖",
-      "definition": "Represents prerequisite, constraint basis, required condition, or semantic dependency.",
-      "business_ontology_usage": "Use this when one concept cannot be valid, executed, or understood without another concept or rule."
+      "description": "Prerequisite or constraint dependency relation."
     },
     {
       "name": "action",
-      "display_name": "作用",
-      "definition": "Represents that one concept acts on, creates, validates, allocates, checks, updates, or otherwise affects another concept.",
-      "business_ontology_usage": "Use this as the broad operational category for process-to-object, module-to-object, and object-to-object action semantics."
+      "description": "Acting-on or affecting relation between concepts."
     },
     {
       "name": "mapping",
-      "display_name": "映射",
-      "definition": "Represents semantic correspondence between a business concept and another concept such as a source artifact, identifier, view, representation, or another business object.",
-      "business_ontology_usage": "Use this when the key meaning is correspondence, representation, alignment, or semantic projection rather than structure or action."
+      "description": "Semantic correspondence or representation relation."
     }
   ],
-  "business_ontology_edge_rules": {
-    "relationship_type_source": "Reuse one of the six top-level relation categories defined in relation_categories.",
-    "edge_property": "relation_name",
-    "edge_property_definition": "relation_name is an optional edge property. It stores the concrete business wording under the selected relation category when finer semantic detail is needed.",
-    "example": {
-      "without_relation_name": {
-        "relationship_type": "composition",
-        "example_reading": "The edge is categorized only as composition."
-      },
-      "with_relation_name": {
-        "relationship_type": "action",
-        "relation_name": "create",
-        "example_reading": "The edge is categorized as action, while relation_name gives the concrete business meaning create."
-      }
-    },
-    "edge_property_required": false,
-    "usage_notes": [
-      "The relationship type carries the top-level relation category.",
-      "relation_name is an edge property, not a node property and not a new relationship type.",
-      "Use relation_name to express the concrete business wording under the chosen top-level relation category when needed.",
-      "When the top-level relation category already expresses the meaning clearly, relation_name may be omitted."
-    ]
+  "relation_category_policy": {
+    "role": "schema_dictionary_only",
+    "persist_as_nodes": false,
+    "constraint": "relations[].type must reuse relation_categories[].name"
   },
   "relations": [
     {
-      "name": "composition",
-      "display_name": "组成",
       "source": "system",
+      "type": "composition",
       "target": "project",
       "strength": "strong",
       "description": "A system is composed of projects."
     },
     {
-      "name": "composition",
-      "display_name": "组成",
       "source": "project",
+      "type": "composition",
       "target": "module",
       "strength": "strong",
       "description": "A project is composed of modules."
     },
     {
-      "name": "action",
-      "display_name": "作用",
       "source": "module",
+      "type": "action",
       "target": "business_process",
       "strength": "optional",
-      "description": "A module acts on or carries a business process from the implementation side."
+      "description": "A module carries or implements a business process."
     },
     {
-      "name": "action",
-      "display_name": "作用",
       "source": "module",
+      "type": "action",
       "target": "business_object",
       "strength": "optional",
-      "description": "A module acts on or is oriented to a business object from the implementation side."
+      "description": "A module acts on a business object from implementation side."
     },
     {
-      "name": "action",
-      "display_name": "作用",
       "source": "business_process",
+      "type": "action",
       "target": "business_object",
       "strength": "strong",
       "description": "A business process acts on a business object."
     },
     {
-      "name": "mapping",
-      "display_name": "映射",
       "source": "business_object",
+      "type": "mapping",
       "target": "source_artifact",
       "strength": "optional",
-      "description": "A business object maps to a source artifact that carries, records, or represents its information."
+      "description": "A business object maps to source artifacts that carry its information."
     },
     {
-      "name": "action",
-      "display_name": "作用",
       "source": "business_process",
+      "type": "action",
       "target": "source_artifact",
       "strength": "optional",
-      "description": "A business process acts on a source artifact, such as creating, consuming, validating, or updating it."
+      "description": "A business process creates, consumes, validates, or updates source artifacts."
     },
     {
-      "name": "ownership",
-      "display_name": "归属",
       "source": "business_object",
+      "type": "ownership",
       "target": "state",
       "strength": "strong",
       "description": "A business object belongs to or is currently under a state."
     },
     {
-      "name": "flow",
-      "display_name": "流转",
       "source": "business_process",
+      "type": "flow",
       "target": "state",
       "strength": "optional",
       "description": "A business process drives or participates in state progression."
     },
     {
-      "name": "dependency",
-      "display_name": "依赖",
       "source": "business_object",
+      "type": "dependency",
       "target": "rule",
       "strength": "optional",
-      "description": "A business object depends on a rule for validity, eligibility, or interpretation."
+      "description": "A business object depends on rules for validity or interpretation."
     },
     {
-      "name": "dependency",
-      "display_name": "依赖",
       "source": "business_process",
+      "type": "dependency",
       "target": "rule",
       "strength": "optional",
-      "description": "A business process depends on a rule for execution or decision logic."
+      "description": "A business process depends on rules for execution or decision logic."
     },
     {
-      "name": "dependency",
-      "display_name": "依赖",
       "source": "state",
+      "type": "dependency",
       "target": "rule",
       "strength": "optional",
-      "description": "A state depends on a rule for transition or validation semantics."
+      "description": "A state depends on rules for transition or validation semantics."
     }
-  ],
-  "business_object_to_business_object_relation_scope": {
-    "source": "business_object",
-    "target": "business_object",
-    "allowed_relation_categories": [
-      "composition",
-      "ownership",
-      "flow",
-      "dependency",
-      "action",
-      "mapping"
-    ],
-    "note": "Business object to business object relations are allowed to reuse all six top-level relation categories. relation_name is an optional edge property used to express the concrete business wording when needed."
-  },
-  "relation_constraints": {
-    "strong_relations": [
-      "system -> composition -> project",
-      "project -> composition -> module",
-      "business_process -> action -> business_object",
-      "business_object -> ownership -> state"
-    ],
-    "optional_relations": [
-      "module -> action -> business_process",
-      "module -> action -> business_object",
-      "business_object -> mapping -> source_artifact",
-      "business_process -> action -> source_artifact",
-      "business_process -> flow -> state",
-      "business_object -> dependency -> rule",
-      "business_process -> dependency -> rule",
-      "state -> dependency -> rule",
-      "business_object -> composition -> business_object",
-      "business_object -> ownership -> business_object",
-      "business_object -> flow -> business_object",
-      "business_object -> dependency -> business_object",
-      "business_object -> action -> business_object",
-      "business_object -> mapping -> business_object"
-    ],
-    "allowed_connections": {
-      "composition": [
-        "system -> project",
-        "project -> module",
-        "business_object -> business_object"
-      ],
-      "ownership": [
-        "business_object -> state",
-        "business_object -> business_object"
-      ],
-      "flow": [
-        "business_process -> state",
-        "business_object -> business_object"
-      ],
-      "dependency": [
-        "business_object -> rule",
-        "business_process -> rule",
-        "state -> rule",
-        "business_object -> business_object"
-      ],
-      "action": [
-        "module -> business_process",
-        "module -> business_object",
-        "business_process -> business_object",
-        "business_process -> source_artifact",
-        "business_object -> business_object"
-      ],
-      "mapping": [
-        "business_object -> source_artifact",
-        "business_object -> business_object"
-      ]
-    },
-    "disallowed_or_discouraged": [
-      "system -> business_object",
-      "project -> business_object",
-      "module -> state (direct ownership)",
-      "rule -> module",
-      "rule -> project"
-    ]
-  }
+  ]
 }
