@@ -1,4 +1,4 @@
-﻿---
+---
 name: ontology-studio-import
 description: 生成可直接导入 OntologyStudio 的本体 JSON 包。用户只要提到“生成导入 OntologyStudio 的 JSON”“把领域知识整理成可导入本体包”“按 OntologyStudio 导入格式输出 JSON”“把对象/过程/能力/关系转成导入文件”“生成 ontology-studio import json”“relation_name”“多边关系”“同一对节点多条边”，就必须使用这个 skill。
 ---
