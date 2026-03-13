@@ -1,0 +1,37 @@
+{
+  "task_type": "skill-maintenance",
+  "current_scene": "skill-maintenance",
+  "maintenance_target": "ontology-builder-native",
+  "maintenance_summary": "优化 onboarding 单类提问、精简 AGENTS、切换为 Neo4j-first，并补充新工作区一目录一 Neo4j 实例初始化规则。",
+  "workspace_status": "active_workspace",
+  "workspace_initialized": true,
+  "storage_mode": "neo4j",
+  "intent_type": "其他",
+  "industry_domain": null,
+  "process_delta_summary": null,
+  "materials_summary": null,
+  "materials_directory": null,
+  "material_check_passed": null,
+  "neo4j": {
+    "bound": false,
+    "instance_mode": null,
+    "instance_name": null,
+    "container_name": null,
+    "bolt_url": null,
+    "http_url": null,
+    "username": null,
+    "password_recorded": false
+  },
+  "top_ontology": {
+    "status": "not_started",
+    "confirmation_mode": "neo4j"
+  },
+  "business_ontology": {
+    "status": "not_started",
+    "current_process": null,
+    "confirmation_mode": "neo4j"
+  },
+  "blocked_reason": null,
+  "next_recommended_step": "复核文档、模板和评测样例是否都与 Neo4j-first 和新工作区初始化规则保持一致。",
+  "updated_at": "2026-03-12"
+}

@@ -1,0 +1,63 @@
+{
+  "meta": {
+    "name": "Business Ontology Template",
+    "version": "v1.0",
+    "status": "template",
+    "description": "Reference structure for optional business ontology JSON export; Neo4j remains the default runtime storage.",
+    "notes": [
+      "Business node labels must come from top ontology node names.",
+      "Relationship type must reuse a top-level relation category defined in the top ontology.",
+      "relation_name is an optional edge property for more specific business wording.",
+      "This template keeps the minimal business structure and does not require uuid fields by default.",
+      "Use this file when the user explicitly requests JSON save or JSON snapshot export."
+    ]
+  },
+  "nodes": [
+    {
+      "labels": [
+        "<TopOntologyNodeName>"
+      ],
+      "properties": {
+        "name": "<BusinessEntityName>",
+        "description": "<Business description>",
+        "source": "<code|doc|db|api>"
+      }
+    },
+    {
+      "labels": [
+        "<TopOntologyNodeName>"
+      ],
+      "properties": {
+        "name": "<BusinessProcessName>",
+        "description": "<Process description>",
+        "source": "<code|doc|db|api>"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "type": "<TopLevelRelationCategory>",
+      "relation_name": "<OptionalBusinessRelationName>",
+      "description": "<Relationship description>",
+      "start": {
+        "labels": [
+          "<TopOntologyNodeName>"
+        ],
+        "properties": {
+          "name": "<StartNodeName>"
+        }
+      },
+      "end": {
+        "labels": [
+          "<TopOntologyNodeName>"
+        ],
+        "properties": {
+          "name": "<EndNodeName>"
+        }
+      },
+      "properties": {
+        "source": "<code|doc|db|api>"
+      }
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+# ontology-builder-native 工作目录与产物规范
+
+## 目标
+
+`ontology-builder-native` 必须把长期建模工作沉淀在当前工作目录中，并满足以下目标：
+
+1. 当前工作区是不是新工作区是清楚的。
+2. 当前工作区绑定了哪个 Neo4j 实例是清楚的。
+3. 当前做到哪一步、卡在哪里、下一步做什么是清楚的。
+4. 顶层本体和业务本体的状态是可恢复的。
+5. Neo4j 操作和关键结论是可追溯的。
+
+默认原则：
+
+1. 一个工作目录对应一个 Neo4j 实例。
+2. 正式存储默认使用 Neo4j。
+3. JSON 仅在用户明确要求保存 / 导出时才写入。
+
+---
+
+## 标准目录结构
+
+```text
+./ontology-work/
+  state/
+    session-state.json
+  docs/
+    working-notes.md
+    top-ontology.md
+  outputs/
+    top-ontology.json            # optional
+    business-ontology.json       # optional
+  cypher/
+    cypher-log.md
+  neo4j/
+    connection.md
+```
+
+要求：
+
+1. `ontology-work/` 目录必须存在。
+2. `state/`、`docs/`、`cypher/`、`neo4j/` 子目录必须存在。
+3. `outputs/` 目录建议创建，但 `*.json` 文件是可选的。
+4. 如果目录或文件不存在，就按需创建。
+
+---
+
+## 工作区初始化判定
+
+### `new_workspace`
+
+满足以下任一条件即可判定为新工作区：
+
+1. `ontology-work/state/session-state.json` 不存在
+2. 状态文件中没有 `workspace_status` 或 `workspace_initialized`
+3. 没有 Neo4j 绑定记录
+4. 没有顶层本体或业务本体状态记录
+
+### `active_workspace`
+
+满足以下条件时判定为已有工作区：
+
+1. 状态文件存在
+2. 已有 `workspace_initialized: true` 或等价标记
+3. 已有 Neo4j 绑定记录，或已有顶层 / 业务本体状态
+
+### 初始化要求
+
+如果当前是 `new_workspace`，且用户没有明确要求 JSON：
+
+1. 必须先收集 Neo4j 方案
+2. 必须为当前工作目录绑定独立 Neo4j 实例
+3. 绑定方式可以是：
+   - 绑定用户已准备好的专用实例
+   - 创建新的 Neo4j Docker 容器
+4. 不要默认复用其他工作目录的实例
+5. 绑定完成后，立即更新：
+   - `ontology-work/state/session-state.json`
+   - `ontology-work/neo4j/connection.md`
+   - `ontology-work/docs/working-notes.md`
+
+---
+
+## 核心文件说明
+
+### 1. `ontology-work/state/session-state.json`
+
+用于记录最关键、最适合恢复 session 的结构化状态。
+
+至少记录：
+
+1. `workspace_status`
+2. `workspace_initialized`
+3. `storage_mode`
+   - `neo4j`
+   - `json`
+4. `intent_type`
+5. `industry_domain`
+6. `process_delta_summary`
+7. `materials_summary`
+8. `materials_directory`
+9. `material_check_passed`
+10. `neo4j`
+    - `bound`
+    - `instance_mode`
+    - `instance_name`
+    - `container_name`
+    - `bolt_url`
+    - `http_url`
+    - `username`
+    - `password_recorded`
+11. `current_stage`
+12. `top_ontology`
+    - `status`
+    - `confirmation_mode`
+13. `business_ontology`
+    - `current_process`
+    - `status`
+    - `confirmation_mode`
+14. `blocked_reason`
+15. `next_recommended_step`
+16. `updated_at`
+
+关键要求：
+
+1. 用户每确认一个关键类别，就立即更新，不要等整轮结束。
+2. 当前如果是新工作区，也要立即写入工作区状态。
+3. 当前如果已经绑定 Neo4j 实例，也要立即写入。
+4. 如果用户明确要求 JSON 保存，要把 `storage_mode` 改成 `json`。
+5. 如果业务本体因缺少原材料、缺少业务流程或顶层本体未确认而阻断，也要写清楚。
+
+### 2. `ontology-work/docs/working-notes.md`
+
+用于记录每轮工作的结构化摘要。
+
+每轮至少写入：
+
+1. 本轮场景
+2. 用户新增或确认的信息类别
+3. 当前只追问了哪个缺失类别
+4. 当前工作区是否为新工作区
+5. 当前是否已绑定 Neo4j 实例
+6. 当前处理阶段
+7. 当前阻断原因或待确认对象
+8. 下一步建议
+
+### 3. `ontology-work/docs/top-ontology.md`
+
+用于记录顶层本体的人类可读说明。
+
+建议包含：
+
+1. 设计目标
+2. 顶层类清单
+3. 关系范畴
+4. Mermaid 图
+5. 当前确认状态
+6. 当前是否已写入 Neo4j
+7. 如果用户要求 JSON 导出，最近一次导出摘要
+
+### 4. `ontology-work/neo4j/connection.md`
+
+这是默认主产物之一。
+
+至少记录：
+
+1. 当前工作目录标识
+2. 当前是否为新工作区
+3. 当前 Neo4j 是否已绑定
+4. 实例类型
+   - 专用实例
+   - Docker 容器
+5. 实例名 / 容器名
+6. `bolt` 地址
+7. `http` 地址
+8. 用户名
+9. 密码记录方式
+10. 当前导入对象
+11. 当前推荐的确认查询
+12. 最近一次导入 / 调整 / 导出摘要
+
+### 5. `ontology-work/cypher/cypher-log.md`
+
+用于留存所有 Neo4j 相关操作。
+
+每条至少包含：
+
+1. 时间或轮次
+2. 阶段
+3. 用途说明
+4. Cypher 或操作摘要
+
+需要记录：
+
+1. 工作区初始化相关 Cypher 或容器初始化摘要
+2. 顶层本体导入 / 修改 / 查询
+3. 业务本体导入 / 修改 / 查询
+4. JSON 导出时的对应说明
+
+### 6. `ontology-work/outputs/top-ontology.json`
+
+这是可选导出文件。
+
+只在以下情况写入：
+
+1. 用户明确要求“把顶层本体保存成 JSON”
+2. 用户明确要求“导出顶层本体 JSON 快照”
+
+### 7. `ontology-work/outputs/business-ontology.json`
+
+这是可选导出文件。
+
+只在以下情况写入：
+
+1. 用户明确要求“把业务本体保存成 JSON”
+2. 用户明确要求“导出业务本体 JSON 快照”
+
+---
+
+## 场景产物规范
+
+### Onboarding
+
+至少更新：
+
+1. `ontology-work/state/session-state.json`
+2. `ontology-work/docs/working-notes.md`
+
+关键要求：
+
+1. 每轮只追问一个信息类别。
+2. 如果用户一次提供了多个类别，要一次性记录，但只继续问下一个缺失类别。
+3. 目标、行业、流程差异、材料、Neo4j 方案每确认一个类别，都要立即写状态文件。
+4. 如果当前是 `new_workspace`，要把工作区状态写入状态文件和工作笔记。
+5. 如果用户明确要求 JSON，要立即写入 `storage_mode: json`。
+
+### 工作区初始化
+
+至少更新：
+
+1. `ontology-work/state/session-state.json`
+2. `ontology-work/neo4j/connection.md`
+3. `ontology-work/docs/working-notes.md`
+4. `ontology-work/cypher/cypher-log.md`
+
+关键要求：
+
+1. 必须明确当前实例是否只服务当前工作目录。
+2. 必须记录实例名或容器名。
+3. 必须记录连接地址和当前推荐的确认查询。
+4. 初始化完成后，把 `workspace_initialized` 标为 `true`。
+
+### 顶层本体
+
+至少更新：
+
+1. `ontology-work/docs/top-ontology.md`
+2. `ontology-work/state/session-state.json`
+3. `ontology-work/cypher/cypher-log.md`
+4. `ontology-work/neo4j/connection.md`
+
+如果用户明确要求 JSON，再额外更新：
+
+5. `ontology-work/outputs/top-ontology.json`
+
+关键要求：
+
+1. 默认先写入 Neo4j，再进入确认闭环。
+2. 当前确认方式默认是 `neo4j`。
+3. 用户明确要求 JSON 时，确认方式才可以是 `json`。
+4. 顶层本体确认前，不允许进入业务本体。
+
+### 业务本体
+
+至少更新：
+
+1. `ontology-work/state/session-state.json`
+2. `ontology-work/docs/working-notes.md`
+3. `ontology-work/cypher/cypher-log.md`
+4. `ontology-work/neo4j/connection.md`
+
+如果用户明确要求 JSON，再额外更新：
+
+5. `ontology-work/outputs/business-ontology.json`
+
+关键要求：
+
+1. 顶层本体必须已确认。
+2. 必须已指定当前业务流程 / 场景。
+3. 必须已有原材料，或至少已有原材料目录。
+4. 默认先写入 Neo4j，再进入确认闭环。
+5. `relation_name` 只作为边属性使用。
+6. 当前流程未确认前，不允许直接切换到下一个流程。
+
+---
+
+## 每轮对话的最低记录要求
+
+每轮至少要落盘：
+
+1. 本轮新增或确认的类别
+2. 本轮当前只追问了哪个缺失类别
+3. 当前工作区状态
+4. 当前存储模式
+5. 当前是否已绑定 Neo4j 实例
+6. 当前阶段
+7. 当前待确认对象或阻断原因
+8. 是否产生 Cypher
+9. 是否产生 JSON 导出
+10. 下一步建议
+
+---
+
+## 会话恢复最低要求
+
+新 session 开始时，至少执行：
+
+1. 读取 `ontology-work/state/session-state.json`
+2. 查看 `ontology-work/docs/working-notes.md` 最近几轮摘要
+3. 查看 `ontology-work/neo4j/connection.md`
+4. 恢复工作区状态、存储模式、Neo4j 绑定情况、顶层 / 业务本体状态
+5. 仅补问缺失类别，不重新盘问已确认类别
+6. 如果仍是 `new_workspace` 且未绑定 Neo4j，同时用户也未明确要求 JSON，则优先继续工作区初始化
+
+---
+
+## 使用原则
+
+1. 文件要少而稳定。
+2. 工作状态优先写 `session-state.json`。
+3. Neo4j 相关事实优先写 `connection.md` 和 `cypher-log.md`。
+4. JSON 不是默认正式产物。
+5. 如果用户明确要求 JSON，再导出到 `ontology-work/outputs/`。
