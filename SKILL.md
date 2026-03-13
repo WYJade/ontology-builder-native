@@ -43,6 +43,7 @@ description: >
 9. 业务本体生成后，也必须进入确认闭环；当前流程未确认前，不得直接切到下一个流程。
 10. 每轮用户交互都要更新工作笔记；关键确认项一旦确认，就立即回写状态文件。
 11. 每次对话结束时，都要主动给出下一步建议。
+12. 当用户要求生成可导入 OntologyStudio 的 JSON 包时，改用本地导出模块，并在开始导出前先确认 Review 已通过。
 
 ## 开始工作前先做什么
 
@@ -63,6 +64,7 @@ description: >
 7. 顶层本体状态
 8. 当前业务流程与业务本体状态
 9. 当前推荐的下一步
+10. OntologyStudio 导出模块状态
 
 ### 工作区状态判定
 
@@ -239,6 +241,27 @@ Onboarding 的原则只有两条：
    - 如果用户还要求 JSON 快照，再导出到 `ontology-work/outputs/business-ontology.json`
 8. 当前流程未确认前，不允许自动切换到下一个流程。
 
+## OntologyStudio JSON 导出模块
+
+这是一个按需触发的可选模块，不改变当前 skill 的 `neo4j-first` 主流程。
+
+模块位置：
+
+- `modules/ontology-studio-import/INTEGRATION.md`
+- `modules/ontology-studio-import/SKILL.md`
+
+执行规则：
+
+1. 只有当用户输入命中 `modules/ontology-studio-import/SKILL.md` 中“什么时候使用”的场景时，才进入该模块。
+2. 普通的 `top-ontology.json`、`business-ontology.json` 保存 / 快照，仍按当前 skill 的 JSON 显式导出规则处理；不要自动切到该模块。
+3. 切换到该模块后，先读取 `modules/ontology-studio-import/INTEGRATION.md`，再按需读取模块正文、`references/` 和 `scripts/`。
+4. 在开始导出前，必须先向用户确认：
+   - `请确认所有数据已经Review通过并可以进行导出。`
+5. 只有用户明确确认后，才能开始导出；如果用户在同一轮已经给出该确认，可直接进入导出。
+6. 默认导出文件路径为 `ontology-work/outputs/ontology-studio-import.json`。
+7. 如果源数据来自 Neo4j 且数据量较大，优先使用 `modules/ontology-studio-import/scripts/neo4j_to_studio_import.py`。
+8. 导出完成后，立即更新 `ontology-work/state/session-state.json` 与 `ontology-work/docs/working-notes.md`；如果导出依赖 Neo4j 查询或脚本，也同步更新 `ontology-work/neo4j/connection.md` 与 `ontology-work/cypher/cypher-log.md`。
+
 ## 记录与产物
 
 当前工作目录中的文件组织和更新方式，以 `workdir-spec.md` 为准。
@@ -266,7 +289,12 @@ Onboarding 的原则只有两条：
 9. 顶层本体状态
 10. 当前业务流程与业务本体状态
 11. 阻断原因
-12. 下一步建议
+12. OntologyStudio 导出模块状态
+   - 是否已集成
+   - 当前状态：`idle` / `awaiting_review_confirmation` / `exported`
+   - 是否已收到 Review 确认
+   - 最近一次导出文件路径与时间
+13. 下一步建议
 
 ## 输出要求
 
@@ -300,6 +328,12 @@ Onboarding 的原则只有两条：
 1. 这是因为用户明确要求 JSON 保存
 2. 当前 JSON 文件路径
 
+如果当前处于 OntologyStudio 导出模块，还要补充：
+
+1. 是否已收到 Review 通过确认
+2. 当前导出文件路径
+3. 是否使用脚本导出
+
 ## 不要这样做
 
 1. 不要在 onboarding 的同一轮连续追问多个类别。
@@ -313,3 +347,5 @@ Onboarding 的原则只有两条：
 9. 不要把 `relation_name` 误写成节点属性或新的关系类型。
 10. 不要在当前流程仍待确认时直接切到下一个流程。
 11. 不要只在上下文里记住状态而不落盘。
+12. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
+13. 不要在未收到用户 Review 确认前启动 OntologyStudio 导出模块。

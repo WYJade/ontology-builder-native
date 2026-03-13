@@ -15,6 +15,7 @@
 7. 顶层本体必须先确认，再进入业务本体。
 8. 业务本体必须先通过原材料检查并指定业务流程。
 9. 每轮都把状态、工作笔记、Neo4j 信息和 Cypher 落盘。
+10. 导出 OntologyStudio 导入 JSON 包时，走独立模块，并在导出前先确认 Review 完成。
 
 ---
 
@@ -27,6 +28,7 @@
 3. 希望把本体导入 Neo4j 查看、确认、调整。
 4. 希望为当前工作目录创建或绑定独立 Neo4j 实例。
 5. 希望在当前目录沉淀状态、工作笔记、Cypher 和记要。
+6. 希望把当前本体整理成可导入 OntologyStudio 的 JSON 包。
 
 不应触发：
 
@@ -79,6 +81,16 @@
 4. `relation_name` 是可选边属性，不是节点属性，也不是新的关系类型。
 5. 默认直接写入 Neo4j；仅在用户明确要求时导出 `ontology-work/outputs/business-ontology.json`。
 
+### 3.5 OntologyStudio 导出模块
+
+1. 这是一个本地集成的可选模块，位置：
+   - `modules/ontology-studio-import/INTEGRATION.md`
+   - `modules/ontology-studio-import/SKILL.md`
+2. 只有用户意图命中模块 `什么时候使用` 中的导出场景时，才切换过去。
+3. 开始导出前必须先向用户确认：`请确认所有数据已经Review通过并可以进行导出。`
+4. 未确认前不得开始导出；确认后默认写 `ontology-work/outputs/ontology-studio-import.json`。
+5. 如果源数据来自 Neo4j 且数据量较大，优先使用模块脚本导出。
+
 ---
 
 ## 4. 主要产物
@@ -95,6 +107,7 @@
 
 1. `ontology-work/outputs/top-ontology.json`
 2. `ontology-work/outputs/business-ontology.json`
+3. `ontology-work/outputs/ontology-studio-import.json`
 
 ---
 
@@ -108,3 +121,5 @@
 4. 只有在用户明确要求时才导出 JSON
 5. 顶层本体是否先确认再进入业务本体
 6. 没有原材料时是否会阻断业务本体生成
+7. 是否只在命中导出模块触发条件时才切换到 OntologyStudio 导出流程
+8. OntologyStudio 导出前是否先要求用户确认 Review 已通过

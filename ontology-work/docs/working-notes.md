@@ -1,5 +1,15 @@
 # Working Notes
 
+## 2026-03-13
+
+- 场景：skill 维护
+- 用户诉求：把 `ontology-studio-import` 作为低耦合模块整合到当前 `ontology-builder-native` skill 中，并确保只有命中模块触发条件时才进入导出流程，且导出前必须先确认 Review 已通过。
+- 当前处理：新增 `modules/ontology-studio-import/` 独立目录，引入原始 `SKILL.md`、`references/`、`scripts/`，增加 `INTEGRATION.md` 作为桥接层，并同步更新主 `SKILL.md`、`AGENTS.md`、`skill-intent.md`、`workdir-spec.md` 与 `evals/evals.json`。
+- 关键变化：普通 `top-ontology.json` / `business-ontology.json` 快照导出继续走主 skill；只有命中 OntologyStudio 导入包场景时才切换到模块；开始导出前必须先询问“请确认所有数据已经Review通过并可以进行导出。”
+- 当前工作区状态：`active_workspace`
+- 当前是否已绑定 Neo4j 实例：未绑定；当前仓库仅用于维护 skill 规则
+- 下一步：复核模块位置、路径示例和评测断言，确认模块边界与落盘约定一致。
+
 ## 2026-03-12
 
 - 场景：skill 维护

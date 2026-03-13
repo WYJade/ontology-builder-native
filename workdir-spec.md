@@ -30,6 +30,7 @@
   outputs/
     top-ontology.json            # optional
     business-ontology.json       # optional
+    ontology-studio-import.json  # optional
   cypher/
     cypher-log.md
   neo4j/
@@ -117,9 +118,16 @@
     - `current_process`
     - `status`
     - `confirmation_mode`
-14. `blocked_reason`
-15. `next_recommended_step`
-16. `updated_at`
+14. `modules`
+    - `ontology_studio_import`
+      - `integrated`
+      - `status`
+      - `review_confirmed`
+      - `last_output_path`
+      - `last_exported_at`
+15. `blocked_reason`
+16. `next_recommended_step`
+17. `updated_at`
 
 关键要求：
 
@@ -128,6 +136,7 @@
 3. 当前如果已经绑定 Neo4j 实例，也要立即写入。
 4. 如果用户明确要求 JSON 保存，要把 `storage_mode` 改成 `json`。
 5. 如果业务本体因缺少原材料、缺少业务流程或顶层本体未确认而阻断，也要写清楚。
+6. 如果用户触发 OntologyStudio 导出模块但尚未确认 Review，要把模块状态写为 `awaiting_review_confirmation`。
 
 ### 2. `ontology-work/docs/working-notes.md`
 
@@ -142,7 +151,8 @@
 5. 当前是否已绑定 Neo4j 实例
 6. 当前处理阶段
 7. 当前阻断原因或待确认对象
-8. 下一步建议
+8. 当前是否触发 OntologyStudio 导出模块
+9. 下一步建议
 
 ### 3. `ontology-work/docs/top-ontology.md`
 
@@ -214,6 +224,15 @@
 
 1. 用户明确要求“把业务本体保存成 JSON”
 2. 用户明确要求“导出业务本体 JSON 快照”
+
+### 8. `ontology-work/outputs/ontology-studio-import.json`
+
+这是可选导出文件。
+
+只在以下情况写入：
+
+1. 用户输入命中 `modules/ontology-studio-import/SKILL.md` 的“什么时候使用”
+2. 用户已经明确确认“所有数据已经Review通过并可以进行导出”
 
 ---
 
@@ -292,6 +311,30 @@
 5. `relation_name` 只作为边属性使用。
 6. 当前流程未确认前，不允许直接切换到下一个流程。
 
+### OntologyStudio 导出模块
+
+至少更新：
+
+1. `ontology-work/state/session-state.json`
+2. `ontology-work/docs/working-notes.md`
+
+如果导出依赖 Neo4j 查询或脚本，再额外更新：
+
+3. `ontology-work/neo4j/connection.md`
+4. `ontology-work/cypher/cypher-log.md`
+
+如果用户确认导出，再额外更新：
+
+5. `ontology-work/outputs/ontology-studio-import.json`
+
+关键要求：
+
+1. 只有当用户意图命中 `modules/ontology-studio-import/SKILL.md` 的“什么时候使用”时，才进入该模块。
+2. 进入模块后，必须先要求用户确认：`请确认所有数据已经Review通过并可以进行导出。`
+3. 未确认前，把 `modules.ontology_studio_import.status` 标记为 `awaiting_review_confirmation`。
+4. 只有用户确认后，才能开始导出。
+5. 如果源数据来自 Neo4j 且数据量较大，优先使用模块脚本。
+
 ---
 
 ## 每轮对话的最低记录要求
@@ -307,7 +350,9 @@
 7. 当前待确认对象或阻断原因
 8. 是否产生 Cypher
 9. 是否产生 JSON 导出
-10. 下一步建议
+10. 是否触发 OntologyStudio 导出模块
+11. 是否已收到 Review 通过确认
+12. 下一步建议
 
 ---
 
@@ -319,8 +364,9 @@
 2. 查看 `ontology-work/docs/working-notes.md` 最近几轮摘要
 3. 查看 `ontology-work/neo4j/connection.md`
 4. 恢复工作区状态、存储模式、Neo4j 绑定情况、顶层 / 业务本体状态
-5. 仅补问缺失类别，不重新盘问已确认类别
-6. 如果仍是 `new_workspace` 且未绑定 Neo4j，同时用户也未明确要求 JSON，则优先继续工作区初始化
+5. 恢复 OntologyStudio 导出模块状态
+6. 仅补问缺失类别，不重新盘问已确认类别
+7. 如果仍是 `new_workspace` 且未绑定 Neo4j，同时用户也未明确要求 JSON，则优先继续工作区初始化
 
 ---
 
@@ -331,3 +377,4 @@
 3. Neo4j 相关事实优先写 `connection.md` 和 `cypher-log.md`。
 4. JSON 不是默认正式产物。
 5. 如果用户明确要求 JSON，再导出到 `ontology-work/outputs/`。
+6. OntologyStudio 导出模块只在命中触发条件且用户确认 Review 后启动。
