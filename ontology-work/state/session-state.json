@@ -2,10 +2,10 @@
   "task_type": "skill-maintenance",
   "current_scene": "skill-maintenance",
   "maintenance_target": "ontology-builder-native",
-  "maintenance_summary": "整合 OntologyStudio 导出 JSON 模块到 ontology-builder-native，补充按需触发、导出前 Review 确认和独立模块目录规则。",
+  "maintenance_summary": "将顶层本体调整为 JSON-only，禁止写入 Neo4j，并新增业务本体交付前的顶层约束校验闭环。",
   "workspace_status": "active_workspace",
   "workspace_initialized": true,
-  "storage_mode": "neo4j",
+  "storage_mode": "hybrid",
   "intent_type": "其他",
   "industry_domain": null,
   "process_delta_summary": null,
@@ -24,12 +24,20 @@
   },
   "top_ontology": {
     "status": "not_started",
-    "confirmation_mode": "neo4j"
+    "storage_mode": "json",
+    "confirmation_mode": "json",
+    "last_output_path": "ontology-work/outputs/top-ontology.json"
   },
   "business_ontology": {
     "status": "not_started",
     "current_process": null,
-    "confirmation_mode": "neo4j"
+    "storage_mode": "neo4j",
+    "confirmation_mode": "neo4j",
+    "validation": {
+      "status": "not_started",
+      "report_path": "ontology-work/docs/business-ontology-validation.md",
+      "last_validated_at": null
+    }
   },
   "modules": {
     "ontology_studio_import": {
@@ -41,6 +49,6 @@
     }
   },
   "blocked_reason": null,
-  "next_recommended_step": "复核导出模块触发条件、Review 确认口径和普通 JSON 快照导出边界是否一致。",
-  "updated_at": "2026-03-13"
+  "next_recommended_step": "复核顶层本体 JSON-only、业务本体 Neo4j 边界和交付前校验闭环是否在规则、模板和评测中完全一致。",
+  "updated_at": "2026-03-14"
 }

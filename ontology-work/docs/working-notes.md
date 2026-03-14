@@ -1,5 +1,16 @@
 # Working Notes
 
+## 2026-03-14
+
+- 场景：skill 维护
+- 用户诉求：扫描当前工程并调整核心规则，使顶层本体只保存为 JSON、不进入 Neo4j，Neo4j 中禁止顶层本体与业务本体连边，并为业务本体增加交付前校验机制。
+- 当前处理：重写 `SKILL.md`、`AGENTS.md`、`workdir-spec.md`、`skill-intent.md` 和 `evals/evals.json`，同步更新顶层 / 业务模板、状态文件、连接说明与占位产物，并新增 `ontology-work/docs/business-ontology-validation.md`。
+- 关键变化：默认存储模式改为 `top-json / business-neo4j`；顶层本体正式结果固定写入 `ontology-work/outputs/top-ontology.json`；业务本体进入用户验收前必须完成顶层约束校验；Neo4j 中禁止顶层节点和顶层到业务本体的边。
+- 当前工作区状态：`active_workspace`
+- 当前是否已绑定 Neo4j 实例：未绑定；当前仓库仅用于维护 skill 规则
+- 当前业务本体验证状态：`not_started`，已补充验证报告文件规范
+- 下一步：复查是否还有残留的“顶层本体写入 Neo4j”或“业务本体无需校验即可交付”的旧口径。
+
 ## 2026-03-13
 
 - 场景：skill 维护

@@ -9,7 +9,7 @@
    - `references/`
    - `scripts/`
 2. 主 skill 不重写模块内的导出格式规则，只在需要时委派给该模块。
-3. 普通 `top-ontology.json` 和 `business-ontology.json` 快照不属于该模块。
+3. 顶层本体正式 JSON 文件 `top-ontology.json` 和业务本体 JSON 快照不属于该模块。
 
 ## 触发规则
 
@@ -18,7 +18,7 @@
    - 生成可导入 OntologyStudio 的 JSON
    - 导入本体包 / `ontology-studio import json`
    - `meta` / `ontology.top` / `ontology.business` / `cq`
-3. 如果用户只是要求保存顶层本体或业务本体 JSON 快照，不要进入该模块。
+3. 如果用户只是要求保存顶层本体 JSON，或要求保存业务本体 JSON 快照，不要进入该模块。
 
 ## 导出前确认
 

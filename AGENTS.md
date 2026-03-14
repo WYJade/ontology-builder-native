@@ -14,10 +14,19 @@
 
 1. 关键状态写入 `ontology-work/state/session-state.json`
 2. 工作笔记写入 `ontology-work/docs/working-notes.md`
-3. Neo4j 信息写入 `ontology-work/neo4j/connection.md`
-4. Cypher 留存写入 `ontology-work/cypher/cypher-log.md`
-5. `outputs/*.json` 仅在用户明确要求 JSON 保存或导出快照时写入
-6. `ontology-work/outputs/ontology-studio-import.json` 仅在用户输入触发导出模块、且确认 Review 通过后写入
+3. 业务本体验证写入 `ontology-work/docs/business-ontology-validation.md`
+4. Neo4j 信息写入 `ontology-work/neo4j/connection.md`
+5. Cypher 留存写入 `ontology-work/cypher/cypher-log.md`
+6. 顶层本体正式结果写入 `ontology-work/outputs/top-ontology.json`
+7. `ontology-work/outputs/business-ontology.json` 仅在用户明确要求 JSON 保存或导出快照时写入
+8. `ontology-work/outputs/ontology-studio-import.json` 仅在用户输入触发导出模块、且确认 Review 通过后写入
+
+## 核心约束
+
+1. 顶层本体只能保存为 JSON，禁止写入 Neo4j。
+2. Neo4j 中只允许承载业务本体；禁止写入顶层类、关系范畴字典或任何顶层本体到业务本体的连边。
+3. 业务本体必须复用顶层本体定义的类型、关系范畴、关系方向和最小属性约束。
+4. 业务本体生成后必须先校验，并确认校验通过后，才能交付用户验收。
 
 ## 模块接入约定
 

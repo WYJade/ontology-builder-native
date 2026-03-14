@@ -2,23 +2,28 @@
   "meta": {
     "ontology_name": "AI Dev Top Ontology",
     "version": "v2.0",
-    "status": "ready_for_import",
-    "description": "Minimal, logical top ontology instance for AI-assisted engineering analysis and Neo4j import."
+    "status": "ready_for_reference",
+    "description": "Minimal, logical top ontology JSON schema for AI-assisted engineering analysis. This artifact is authoritative in JSON form and must not be imported into Neo4j."
   },
   "stability_contract": {
+    "authoritative_storage": "ontology-work/outputs/top-ontology.json",
     "storage_model": "top_class_graph_only",
+    "persist_to_neo4j": false,
     "persist_top_ontology_node": false,
     "persist_has_class_relation": false,
     "persist_relation_category_nodes": false,
+    "allow_top_to_business_edges_in_neo4j": false,
     "relation_categories_role": "schema_dictionary_only",
     "expected_counts": {
       "top_class_count": 8,
       "top_relation_count": 12
     },
     "strict_rules": [
+      "top ontology must remain JSON-only and must not be written to Neo4j",
       "relations[].source and relations[].target must reference classes[].id",
       "relations[].type must reuse relation_categories[].name",
-      "no extra relation edge types are allowed outside relation_categories[].name"
+      "no extra relation edge types are allowed outside relation_categories[].name",
+      "business graphs must not create edges to top ontology artifacts in Neo4j"
     ]
   },
   "instance_property_schema": {

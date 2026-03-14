@@ -1,4 +1,4 @@
 {
   "status": "placeholder",
-  "message": "This repository maintains the ontology-builder-native skill. Top ontology JSON is now an optional export and has not been requested in this session."
+  "message": "This repository maintains the ontology-builder-native skill. Top ontology JSON is the authoritative top-level artifact when generated, but no real top ontology has been produced in this maintenance session."
 }

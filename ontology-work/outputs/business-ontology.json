@@ -1,4 +1,4 @@
 {
   "status": "placeholder",
-  "message": "This repository maintains the ontology-builder-native skill. Business ontology JSON is now an optional export and has not been requested in this session."
+  "message": "This repository maintains the ontology-builder-native skill. Business ontology JSON remains an optional export, and any real business ontology must pass validation before delivery."
 }

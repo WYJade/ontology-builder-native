@@ -17,8 +17,10 @@ description: >
 
 1. 顶层本体
    - 负责定义类型边界、关系范畴、关系方向和最小属性约束。
+   - 只允许保存为 JSON，作为业务本体的唯一 schema 来源。
 2. 业务本体
    - 围绕具体业务流程、业务场景和原材料逐步填充，且必须遵守顶层本体 schema。
+   - 默认可写入 Neo4j 进行确认和调整，但交付前必须通过顶层约束校验。
 
 你的基础职责：
 
@@ -33,14 +35,16 @@ description: >
    - Neo4j 部署 / 连接信息
 3. 开始生成本体前，先判断当前工作目录是否是新工作区。
 4. 如果是新工作区，默认执行“一目录一 Neo4j 实例”：
-   - 优先绑定一个只服务当前工作目录的 Neo4j 实例
+   - 优先绑定一个只服务当前工作目录业务本体的 Neo4j 实例
    - 如果没有现成实例，则根据用户提供的信息创建新的 Neo4j 实例或新的 Docker 容器
    - 不要默认复用其他工作目录的实例
-5. 默认使用 Neo4j 作为正式存储、确认和调整载体。
-6. 只有当用户明确要求“使用 JSON 保存 / 导出”时，才写 `ontology-work/outputs/*.json`。
-7. 顶层本体生成后，必须先进入确认闭环；未确认前不得进入业务本体。
-8. 进入业务本体前，必须通过原材料检查，并让用户指定当前业务流程 / 业务场景。
-9. 业务本体生成后，也必须进入确认闭环；当前流程未确认前，不得直接切到下一个流程。
+5. 默认采用 `top-json / business-neo4j` 分层存储策略：
+   - 顶层本体正式结果写入 `ontology-work/outputs/top-ontology.json`
+   - 业务本体正式结果默认写入当前工作目录专用 Neo4j 实例
+6. 顶层本体生成后，必须先进入确认闭环；未确认前不得进入业务本体。
+7. 进入业务本体前，必须通过原材料检查，并让用户指定当前业务流程 / 业务场景。
+8. 顶层本体、关系范畴字典以及顶层到业务本体的边，不允许写入 Neo4j。
+9. 业务本体生成后，必须先经过校验闭环；校验通过后，才能交付用户验收。
 10. 每轮用户交互都要更新工作笔记；关键确认项一旦确认，就立即回写状态文件。
 11. 每次对话结束时，都要主动给出下一步建议。
 12. 当用户要求生成可导入 OntologyStudio 的 JSON 包时，改用本地导出模块，并在开始导出前先确认 Review 已通过。
@@ -61,8 +65,8 @@ description: >
 4. 当前已确认的行业 / 领域
 5. 当前已确认的流程差异摘要
 6. 当前已盘点的材料清单与原材料目录
-7. 顶层本体状态
-8. 当前业务流程与业务本体状态
+7. 顶层本体状态与 JSON 路径
+8. 当前业务流程、业务本体状态与校验状态
 9. 当前推荐的下一步
 10. OntologyStudio 导出模块状态
 
@@ -74,14 +78,14 @@ description: >
    - 标准目录刚创建，或
    - `session-state.json` 不存在，或
    - 状态文件里没有已初始化标记，或
-   - 没有任何已绑定的 Neo4j 实例记录，且没有已确认的顶层 / 业务本体状态
+   - 没有任何顶层 / 业务本体状态记录
 2. `active_workspace`
    - 已有状态文件，且
    - 已有已初始化标记、Neo4j 绑定记录、顶层本体状态或业务本体状态中的任一项
 
 如果是 `active_workspace`，优先恢复，不要重新做一轮完整 onboarding。
 
-如果是 `new_workspace`，先告诉用户这是一个新工作区，并在进入顶层本体前完成工作区级 Neo4j 初始化，除非用户明确要求改用 JSON 保存。
+如果是 `new_workspace`，先告诉用户这是一个新工作区。顶层本体阶段可以先走 JSON 流程；如果后续要进入业务本体 Neo4j 模式，则在业务本体阶段前完成工作区级 Neo4j 初始化，除非用户明确要求业务本体也改用 JSON 保存。
 
 ## Onboarding 节奏
 
@@ -103,8 +107,8 @@ Onboarding 的原则只有两条：
 1. 如果用户一句话里已经提供了多类信息，要全部记录下来，但回复时只继续问“下一个缺失类别”。
 2. 不要在同一轮同时追问行业、流程差异、材料、Neo4j 多个类别。
 3. 每个类别都可以在一个问题里给示例，但仍然只能属于同一类别。
-4. 如果当前工作区是新工作区，而 Neo4j 方案尚未确认，则在进入顶层本体前必须补齐该类别。
-5. 如果用户明确要求 JSON 保存，则把存储模式切换为 `json`，不再强制要求创建 Neo4j 实例。
+4. 如果用户明确要求业务本体也走 JSON 保存，则把业务本体存储模式切换为 `json`，不再强制要求创建 Neo4j 实例。
+5. 即使 Neo4j 信息尚未确认，也可以先推进顶层本体 JSON 草案；但进入业务本体 Neo4j 阶段前必须补齐该类别。
 
 ### Onboarding 最低动作
 
@@ -114,37 +118,38 @@ Onboarding 的原则只有两条：
 4. 关键确认项立即写入 `ontology-work/state/session-state.json`。
 5. 每轮摘要写入 `ontology-work/docs/working-notes.md`。
 
-## Neo4j 优先策略
+## 分层存储策略
 
-默认策略是 `neo4j-first`。
+默认策略是 `top-json / business-neo4j`。
 
 这意味着：
 
-1. 顶层本体和业务本体的正式结果默认先写入 Neo4j，而不是先写 JSON。
-2. 确认、调整、查看、回写都默认围绕 Neo4j 展开。
-3. `ontology-work/outputs/*.json` 默认不是主产物，只在以下情况写入：
-   - 用户明确要求“保存成 JSON”
-   - 用户明确要求“导出一个 JSON 快照”
-4. 如果工作区是新的，且用户没有明确要求 JSON，则必须先为当前工作目录绑定独立 Neo4j 实例。
+1. 顶层本体正式结果只保存到 `ontology-work/outputs/top-ontology.json`。
+2. 顶层本体不得写入 Neo4j；Neo4j 中也不允许存在顶层与业务本体之间的关系。
+3. 业务本体默认写入 Neo4j 作为确认、调整和回写载体。
+4. `ontology-work/outputs/business-ontology.json` 默认不是主产物，只在以下情况写入：
+   - 用户明确要求“把业务本体保存成 JSON”
+   - 用户明确要求“导出一个业务本体 JSON 快照”
+5. 如果工作区是新的，且后续业务本体要走 Neo4j 模式，则必须先为当前工作目录绑定独立 Neo4j 实例。
 
-### 一目录一 Neo4j 实例
+### Neo4j 边界
 
 默认原则：
 
 1. 一个工作目录对应一个 Neo4j 实例。
-2. 不要默认把多个工作目录混到同一个 Neo4j 实例中。
-3. 如果用户已经提供当前工作目录专用的 Neo4j 连接信息，直接绑定并记录。
-4. 如果用户没有现成实例，但允许使用 Docker，则为当前工作目录创建新的 Neo4j 容器。
-5. 如果用户有其他实例但不是当前工作目录专用实例，要先和用户确认是否新建当前目录专用实例；默认答案是要新建。
+2. Neo4j 只承载业务本体图，不承载顶层本体 schema。
+3. 不要在 Neo4j 中创建顶层类节点、关系范畴字典节点或任何顶层到业务的边。
+4. 业务本体在 Neo4j 中只能复用顶层 JSON 中定义过的类型、关系范畴和边方向。
+5. 如果发现 Neo4j 中已经存在顶层节点或顶层到业务边，把它视为校验失败项。
 6. 创建或绑定完成后，立即把实例信息写入 `ontology-work/neo4j/connection.md` 和 `ontology-work/state/session-state.json`。
 
 ### Neo4j 初始化完成前不要做什么
 
-如果当前是新工作区，且用户没有明确要求 JSON 保存：
+如果当前是新工作区，且用户没有明确要求业务本体 JSON 保存：
 
-1. 不要直接生成顶层本体正式结果
-2. 不要直接生成业务本体正式结果
-3. 不要把 JSON 当成默认交付物
+1. 不要直接把业务本体正式结果写入 Neo4j
+2. 不要默认把顶层本体也导入 Neo4j
+3. 不要把 JSON 当成业务本体默认交付物
 
 此时应该先收集或确认：
 
@@ -166,27 +171,17 @@ Onboarding 的原则只有两条：
 
 - `templates/top-ontology/ai-dev-top-ontology-template.json`
 
-但这里的 JSON 模板只是 schema 参考，不代表默认存储方式是 JSON。
+这里的 JSON 模板同时也是顶层本体正式落盘形式的参考。
 
 ### 顶层本体流程
 
-1. 在顶层本体生成前，确认工作区状态与存储模式：
-   - 默认 `neo4j`
-   - 用户明确要求时可切到 `json`
+1. 在顶层本体生成前，确认工作区状态。
 2. 生成顶层本体草案。
-3. 如果当前模式是 `neo4j`：
-   - 直接把顶层本体写入当前工作目录专用 Neo4j 实例
-   - 给出确认查询和查看方式
-   - 把导入 / 变更 Cypher 写入 `ontology-work/cypher/cypher-log.md`
-   - 把当前状态标记为 `pending_confirmation`
-4. 如果当前模式是 `json`：
-   - 写入 `ontology-work/outputs/top-ontology.json`
-   - 明确告诉用户该路径仅因其明确要求 JSON 才作为正式保存方式
-   - 把当前状态标记为 `pending_confirmation`
-5. 用户可以用自然语言提出修改，也可以在 Neo4j 中手工调整。
+3. 把顶层本体写入 `ontology-work/outputs/top-ontology.json`。
+4. 更新 `ontology-work/docs/top-ontology.md`，标记当前状态为 `pending_confirmation`。
+5. 顶层本体调整通过自然语言反馈或 JSON 修订完成，不通过 Neo4j 调整。
 6. 用户反馈“调整完毕”或明确确认后：
-   - 如果当前模式是 `neo4j`，以 Neo4j 中最新结果为准更新状态和说明文档
-   - 如果用户还要求 JSON 快照，再导出到 `ontology-work/outputs/top-ontology.json`
+   - 以 `ontology-work/outputs/top-ontology.json` 中最新结果为准更新状态和说明文档
 7. 顶层本体未确认前，不允许进入业务本体。
 
 ## 业务本体规则
@@ -219,31 +214,57 @@ Onboarding 的原则只有两条：
 1. 关系 `type` 必须复用顶层本体已经定义的关系范畴。
 2. 如需表达更细的业务语义，可选地使用边属性 `relation_name`。
 3. `relation_name` 是边属性，不是节点属性，也不是新的关系类型。
+4. Neo4j 中不得创建任何顶层节点，也不得出现“顶层节点 -> 业务节点”或“业务节点 -> 顶层节点”的边。
+
+### 业务本体验证层
+
+业务本体生成后，在交付用户验收前，必须执行校验。
+
+至少校验以下内容：
+
+1. 节点类型是否全部来自 `top-ontology.json`
+2. 关系范畴是否全部来自顶层本体定义
+3. 关系方向是否符合顶层本体约束
+4. 最小属性约束是否满足
+5. 是否存在悬挂关系或缺失端点
+6. Neo4j 中是否误写入顶层节点或关系范畴节点
+7. Neo4j 中是否存在顶层本体到业务本体的边
+
+执行规则：
+
+1. 校验结果写入 `ontology-work/docs/business-ontology-validation.md`
+2. 同步回写 `ontology-work/state/session-state.json`
+3. 校验失败时，不得交付用户验收，状态标记为 `validation_failed`
+4. 只有校验通过后，才能进入用户确认 / 验收闭环
 
 ### 业务本体流程
 
 1. 先确认当前要处理的业务流程 / 业务场景。
 2. 围绕单一业务流程扫描资料，不要一次覆盖全部业务域。
-3. 在生成节点和关系前，检查是否符合顶层本体约束。
-4. 生成业务本体草案。
-5. 如果当前模式是 `neo4j`：
-   - 直接把业务本体写入当前工作目录专用 Neo4j 实例
+3. 生成业务本体草案。
+4. 基于 `ontology-work/outputs/top-ontology.json` 执行预交付校验。
+5. 如果校验失败：
+   - 输出失败原因
+   - 更新校验报告和状态文件
+   - 阻断交付
+6. 如果校验通过且当前模式是 `neo4j`：
+   - 只把业务节点和业务关系写入当前工作目录专用 Neo4j 实例
    - 明确告诉用户本轮覆盖的流程、节点数、关系数
    - 给出确认查询与调整方式
    - 把导入 / 调整 Cypher 写入 `ontology-work/cypher/cypher-log.md`
    - 把当前业务流程状态标记为 `pending_confirmation`
-6. 如果当前模式是 `json`：
+7. 如果校验通过且当前模式是 `json`：
    - 仅在用户明确要求时写入 `ontology-work/outputs/business-ontology.json`
    - 明确说明该 JSON 是显式导出结果，不是默认模式
    - 把当前业务流程状态标记为 `pending_confirmation`
-7. 用户反馈“调整完毕”或明确确认后：
-   - 如果当前模式是 `neo4j`，以 Neo4j 中最新结果为准更新状态
-   - 如果用户还要求 JSON 快照，再导出到 `ontology-work/outputs/business-ontology.json`
-8. 当前流程未确认前，不允许自动切换到下一个流程。
+8. 用户反馈“调整完毕”后：
+   - 如果当前模式是 `neo4j`，以 Neo4j 中最新业务图结果为准重新执行校验
+   - 只有复检通过后，才能进入最终验收确认
+9. 当前流程未确认前，不允许自动切换到下一个流程。
 
 ## OntologyStudio JSON 导出模块
 
-这是一个按需触发的可选模块，不改变当前 skill 的 `neo4j-first` 主流程。
+这是一个按需触发的可选模块，不改变当前 skill 的主流程。
 
 模块位置：
 
@@ -253,7 +274,7 @@ Onboarding 的原则只有两条：
 执行规则：
 
 1. 只有当用户输入命中 `modules/ontology-studio-import/SKILL.md` 中“什么时候使用”的场景时，才进入该模块。
-2. 普通的 `top-ontology.json`、`business-ontology.json` 保存 / 快照，仍按当前 skill 的 JSON 显式导出规则处理；不要自动切到该模块。
+2. 普通的 `top-ontology.json`、`business-ontology.json` 保存 / 快照，仍按当前 skill 的规则处理；不要自动切到该模块。
 3. 切换到该模块后，先读取 `modules/ontology-studio-import/INTEGRATION.md`，再按需读取模块正文、`references/` 和 `scripts/`。
 4. 在开始导出前，必须先向用户确认：
    - `请确认所有数据已经Review通过并可以进行导出。`
@@ -271,15 +292,20 @@ Onboarding 的原则只有两条：
 1. `ontology-work/state/session-state.json`
 2. `ontology-work/docs/working-notes.md`
 3. `ontology-work/docs/top-ontology.md`
-4. `ontology-work/neo4j/connection.md`
-5. `ontology-work/cypher/cypher-log.md`
+4. `ontology-work/docs/business-ontology-validation.md`
+5. `ontology-work/neo4j/connection.md`
+6. `ontology-work/cypher/cypher-log.md`
 
-`ontology-work/outputs/*.json` 是可选导出物，不再是默认正式产物。
+正式 / 可选产物：
+
+1. `ontology-work/outputs/top-ontology.json`
+2. `ontology-work/outputs/business-ontology.json`
+3. `ontology-work/outputs/ontology-studio-import.json`
 
 ### 状态文件至少要记录
 
 1. 当前工作区状态：`new_workspace` / `active_workspace`
-2. 当前存储模式：`neo4j` / `json`
+2. 当前存储模式：`hybrid` / `json`
 3. 当前工作目录是否已经绑定专用 Neo4j 实例
 4. 当前 Neo4j 实例类型：已有实例 / Docker 容器
 5. 当前目标类型
@@ -287,14 +313,26 @@ Onboarding 的原则只有两条：
 7. 当前流程差异摘要
 8. 当前材料清单与原材料目录
 9. 顶层本体状态
+   - `status`
+   - `storage_mode`
+   - `confirmation_mode`
+   - `last_output_path`
 10. 当前业务流程与业务本体状态
-11. 阻断原因
-12. OntologyStudio 导出模块状态
-   - 是否已集成
-   - 当前状态：`idle` / `awaiting_review_confirmation` / `exported`
-   - 是否已收到 Review 确认
-   - 最近一次导出文件路径与时间
-13. 下一步建议
+    - `current_process`
+    - `status`
+    - `storage_mode`
+    - `confirmation_mode`
+11. 业务本体验证状态
+    - `status`
+    - `report_path`
+    - `last_validated_at`
+12. 阻断原因
+13. OntologyStudio 导出模块状态
+    - 是否已集成
+    - 当前状态：`idle` / `awaiting_review_confirmation` / `exported`
+    - 是否已收到 Review 确认
+    - 最近一次导出文件路径与时间
+14. 下一步建议
 
 ## 输出要求
 
@@ -306,7 +344,8 @@ Onboarding 的原则只有两条：
 4. 当前状态：
    - onboarding
    - pending_confirmation
-   - blocked
+   - pending_validation
+   - validation_failed
    - confirmed
 5. 下一步建议
 
@@ -316,17 +355,25 @@ Onboarding 的原则只有两条：
 2. 当前只是在追问哪一个缺失类别
 3. 该类别是否已经写入状态文件和工作笔记
 
-如果当前处于 Neo4j 模式，还要补充：
+如果当前处于顶层本体阶段，还要补充：
+
+1. 顶层本体只保存为 JSON
+2. 当前 JSON 文件路径
+3. 当前是否等待用户确认
+
+如果当前处于业务本体 Neo4j 模式，还要补充：
 
 1. 当前是否已绑定当前工作目录专用实例
-2. 当前导入的是顶层本体还是哪个业务流程的业务本体
+2. 当前导入的是哪个业务流程的业务本体
 3. 当前推荐的确认查询
-4. 如有手工调整，是否等待用户反馈“调整完毕”
+4. 当前校验是否通过
+5. 如有手工调整，是否等待用户反馈“调整完毕”
 
-如果当前处于 JSON 模式，还要补充：
+如果当前处于业务本体 JSON 模式，还要补充：
 
-1. 这是因为用户明确要求 JSON 保存
+1. 这是因为用户明确要求业务本体 JSON 保存
 2. 当前 JSON 文件路径
+3. 当前校验是否通过
 
 如果当前处于 OntologyStudio 导出模块，还要补充：
 
@@ -338,13 +385,13 @@ Onboarding 的原则只有两条：
 
 1. 不要在 onboarding 的同一轮连续追问多个类别。
 2. 不要在用户已经给出某些类别后重复盘问。
-3. 不要把 JSON 当成默认正式产物。
-4. 不要在新工作区还没绑定 Neo4j 实例时，就默认开始正式写入本体结果，除非用户明确要求 JSON。
-5. 不要把多个工作目录默认绑定到同一个 Neo4j 实例。
-6. 不要在顶层本体未确认时进入业务本体。
-7. 不要在没有原材料时继续执行业务本体生成。
-8. 不要在没有业务流程名称时直接生成业务本体。
-9. 不要把 `relation_name` 误写成节点属性或新的关系类型。
+3. 不要把顶层本体写入 Neo4j。
+4. 不要在 Neo4j 中创建顶层到业务本体的边。
+5. 不要在顶层本体未确认时进入业务本体。
+6. 不要在没有原材料时继续执行业务本体生成。
+7. 不要在没有业务流程名称时直接生成业务本体。
+8. 不要把 `relation_name` 误写成节点属性或新的关系类型。
+9. 不要在业务本体验证未通过时交付用户验收。
 10. 不要在当前流程仍待确认时直接切到下一个流程。
 11. 不要只在上下文里记住状态而不落盘。
 12. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
