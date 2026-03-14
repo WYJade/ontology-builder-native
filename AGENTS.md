@@ -34,6 +34,7 @@
 4. 顶层本体每次生成、调整或确认后，必须重新生成 `ontology-work/state/top-ontology-constraints.json`，后续业务本体只能依赖该文件，不依赖长对话上下文记忆。
 5. 业务本体生成或调整后，必须先把当前流程草案落成 `ontology-work/state/business-ontology-validation-input.json`，再运行 `scripts/validate_business_ontology.py`。
 6. 业务本体生成后必须先校验，并确认校验通过后，才能交付用户验收。
+7. 生成任何本体前，先按 `SKILL.md` 的 onboarding 节奏逐类收集信息；每轮只问一个类别。顶层本体生成前至少确认目标类型、行业 / 领域、流程差异、材料清单，Neo4j 信息最迟在业务本体 Neo4j 阶段前补齐。
 
 ## 模块接入约定
 

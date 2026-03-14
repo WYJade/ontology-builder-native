@@ -159,6 +159,7 @@
 6. 顶层本体每次生成、调整或确认后，都要刷新 `top_ontology.compiled_constraints_path` 和 `constraints_compiled_at`。
 7. 如果业务本体因缺少原材料、缺少业务流程、顶层本体未确认、约束文件缺失或校验失败而阻断，也要写清楚。
 8. 如果用户触发 OntologyStudio 导出模块但尚未确认 Review，要把模块状态写为 `awaiting_review_confirmation`。
+9. 如果当前仍在 onboarding，要明确写出当前只追问的缺失类别；在 `intent_type`、`industry_domain`、`process_delta_summary`、`materials_summary` 补齐前，不要把顶层本体状态推进到草案生成。
 
 ### 2. `ontology-work/docs/working-notes.md`
 
@@ -381,10 +382,12 @@
 关键要求：
 
 1. 顶层本体正式结果必须写入 JSON。
-2. 每次顶层本体生成、调整或确认后，都必须运行 `scripts/compile_top_constraints.py` 更新约束文件。
-3. 顶层本体不得写入 Neo4j。
-4. 当前确认方式固定为 `json`。
-5. 顶层本体确认前，不允许进入业务本体。
+2. 顶层本体生成前，必须先确认 `intent_type`、`industry_domain`、`process_delta_summary`、`materials_summary` 已经补齐；如果还有缺失，本轮只继续追问下一个缺失类别，不生成草案。
+3. `Neo4j` 方案不是顶层本体生成前的必备条件，但进入业务本体 Neo4j 阶段前必须补齐。
+4. 每次顶层本体生成、调整或确认后，都必须运行 `scripts/compile_top_constraints.py` 更新约束文件。
+5. 顶层本体不得写入 Neo4j。
+6. 当前确认方式固定为 `json`。
+7. 顶层本体确认前，不允许进入业务本体。
 
 ### 业务本体
 
@@ -475,6 +478,7 @@
 7. 恢复 OntologyStudio 导出模块状态
 8. 仅补问缺失类别，不重新盘问已确认类别
 9. 如果业务本体计划走 Neo4j，且仍未绑定当前目录专用实例，则优先继续工作区初始化
+10. 不要把 `skill-maintenance` 或其他非建模状态误当成当前本体建模已经完成 onboarding
 
 ---
 

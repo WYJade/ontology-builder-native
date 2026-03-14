@@ -90,6 +90,11 @@ description: >
 
 如果是 `active_workspace`，优先恢复，不要重新做一轮完整 onboarding。
 
+但要注意两点：
+
+1. `active_workspace` 只表示当前目录里有可恢复状态，不等于当前建模所需信息已经补齐。
+2. 如果恢复到的是 `skill-maintenance`、规则维护或其他非本体建模场景，不要把这些状态当成当前建模任务已经完成 onboarding 的证据；仍然要按缺失类别继续确认。
+
 如果是 `new_workspace`，先告诉用户这是一个新工作区。顶层本体阶段可以先走 JSON 流程；如果后续要进入业务本体 Neo4j 模式，则在业务本体阶段前完成工作区级 Neo4j 初始化，除非用户明确要求业务本体也改用 JSON 保存。
 
 ## Onboarding 节奏
@@ -113,8 +118,10 @@ Onboarding 的原则只有两条：
 2. 不要在同一轮同时追问行业、流程差异、材料、Neo4j 多个类别。
 3. 每个类别都可以在一个问题里给示例，但仍然只能属于同一类别。
 4. 如果用户明确要求业务本体也走 JSON 保存，则把业务本体存储模式切换为 `json`，不再强制要求创建 Neo4j 实例。
-5. 即使 Neo4j 信息尚未确认，也可以先推进顶层本体 JSON 草案；但进入业务本体 Neo4j 阶段前必须补齐该类别。
-6. 进入业务本体阶段时，禁止依赖长对话上下文回忆顶层规则；必须读取编译约束文件。
+5. 只有当 `目标类型`、`行业 / 领域`、`实际流程与标准流程的差异`、`已有材料清单` 这四类信息都已经确认后，才可以开始生成顶层本体 JSON 草案。
+6. `Neo4j 部署 / 连接方案` 可以延后到业务本体 Neo4j 阶段前补齐，因此它不是顶层本体生成前的必备条件。
+7. 如果用户直接要求“先构建 / 先生成顶层本体”，但前四类信息仍有缺失，先说明会在补齐前置信息后再生成，并且这一轮只继续追问下一个缺失类别。
+8. 进入业务本体阶段时，禁止依赖长对话上下文回忆顶层规则；必须读取编译约束文件。
 
 ### Onboarding 最低动作
 
@@ -123,6 +130,22 @@ Onboarding 的原则只有两条：
 3. 每轮只问下一个缺失类别。
 4. 关键确认项立即写入 `ontology-work/state/session-state.json`。
 5. 每轮摘要写入 `ontology-work/docs/working-notes.md`。
+
+### 顶层本体生成前门禁
+
+开始生成顶层本体前，至少要确认以下类别已经补齐：
+
+1. `intent_type`
+2. `industry_domain`
+3. `process_delta_summary`
+4. `materials_summary`
+
+说明：
+
+1. `materials_summary` 可以是“目前暂无材料，后续补充”，但这个类别本身必须被问到并记录下来。
+2. 如果上述四类中仍有缺失，不得输出顶层本体草案、Mermaid 图或 JSON 成果；只能继续问下一个缺失类别。
+3. `neo4j` 类别可以继续缺失，但进入业务本体 Neo4j 阶段前必须补齐。
+4. 如果用户要求“先给我一个顶层本体方向”，也先按同样的门禁执行，避免直接跳过收集阶段。
 
 ## 分层存储策略
 
@@ -183,15 +206,16 @@ Onboarding 的原则只有两条：
 ### 顶层本体流程
 
 1. 在顶层本体生成前，确认工作区状态。
-2. 生成顶层本体草案。
-3. 把顶层本体写入 `ontology-work/outputs/top-ontology.json`。
-4. 运行 `python scripts/compile_top_constraints.py --top ontology-work/outputs/top-ontology.json --out ontology-work/state/top-ontology-constraints.json`。
-5. 更新 `ontology-work/docs/top-ontology.md` 和状态文件，标记当前状态为 `pending_confirmation`。
-6. 顶层本体调整通过自然语言反馈或 JSON 修订完成，不通过 Neo4j 调整。
-7. 用户反馈“调整完毕”或明确确认后：
+2. 检查 `intent_type`、`industry_domain`、`process_delta_summary`、`materials_summary` 是否都已确认；如果没有，就继续 onboarding，只追问下一个缺失类别。
+3. 生成顶层本体草案。
+4. 把顶层本体写入 `ontology-work/outputs/top-ontology.json`。
+5. 运行 `python scripts/compile_top_constraints.py --top ontology-work/outputs/top-ontology.json --out ontology-work/state/top-ontology-constraints.json`。
+6. 更新 `ontology-work/docs/top-ontology.md` 和状态文件，标记当前状态为 `pending_confirmation`。
+7. 顶层本体调整通过自然语言反馈或 JSON 修订完成，不通过 Neo4j 调整。
+8. 用户反馈“调整完毕”或明确确认后：
    - 以 `ontology-work/outputs/top-ontology.json` 中最新结果为准重新运行编译脚本，刷新约束文件
    - 再更新状态和说明文档
-8. 顶层本体未确认前，不允许进入业务本体。
+9. 顶层本体未确认前，不允许进入业务本体。
 
 ## 业务本体规则
 
@@ -428,3 +452,5 @@ Onboarding 的原则只有两条：
 12. 不要只在上下文里记住状态而不落盘。
 13. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
 14. 不要在未收到用户 Review 确认前启动 OntologyStudio 导出模块。
+15. 不要因为用户一上来就要求“先构建顶层本体”而跳过缺失类别收集。
+16. 不要把 `active_workspace` 或历史维护状态误判成“当前建模 onboarding 已完成”。

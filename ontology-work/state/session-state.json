@@ -2,7 +2,7 @@
   "task_type": "skill-maintenance",
   "current_scene": "skill-maintenance",
   "maintenance_target": "ontology-builder-native",
-  "maintenance_summary": "将顶层本体调整为 JSON-only，新增顶层约束编译文件、业务本体自动校验脚本和交付前门禁，避免后续业务本体依赖长上下文记忆规则。",
+  "maintenance_summary": "补强 onboarding 门禁：顶层本体生成前必须先按类别收集目标类型、行业、流程差异和材料信息；每轮只问一个缺失类别；修正评测样例，避免用户一要求顶层本体就直接生成。",
   "workspace_status": "active_workspace",
   "workspace_initialized": true,
   "storage_mode": "hybrid",
@@ -57,6 +57,6 @@
     }
   },
   "blocked_reason": null,
-  "next_recommended_step": "补齐顶层约束编译文件、业务本体验证输入/报告文件与自动校验脚本引用，确保后续业务本体不再依赖长上下文记忆规则。",
+  "next_recommended_step": "用 eval 1 / 4 / 6 / 14 做回归测试，确认新工作区、直接请求顶层本体和信息补齐后生成顶层本体三种路径都符合预期。",
   "updated_at": "2026-03-14"
 }

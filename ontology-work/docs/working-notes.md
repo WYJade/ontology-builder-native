@@ -3,6 +3,15 @@
 ## 2026-03-14
 
 - 场景：skill 维护
+- 用户诉求：修正 `ontology-builder-native` 在测试时跳过信息收集、直接生成顶层本体的问题，确保生成前先按类别逐轮确认信息。
+- 当前处理：补强 `SKILL.md`、`AGENTS.md`、`workdir-spec.md`、`skill-intent.md` 和 `evals/evals.json`，新增“顶层本体生成前门禁”，并把“用户直接要求构建顶层本体但信息未补齐”改成显式回归样例。
+- 关键变化：`active_workspace` 不再被视为可直接跳过提问；若当前恢复的是 `skill-maintenance` 等非建模状态，也不能直接当作 onboarding 已完成；顶层本体生成前至少确认目标类型、行业 / 领域、流程差异、材料清单四类信息；Neo4j 方案仍可延后到业务本体阶段前补齐。
+- 当前工作区状态：`active_workspace`
+- 当前是否已绑定 Neo4j 实例：未绑定；当前仓库仅用于维护 skill 规则
+- 当前业务本体验证状态：`not_started`
+- 下一步：运行对话回归，重点验证 eval 6 会先追问行业 / 领域，而不是直接输出顶层本体草案。
+
+- 场景：skill 维护
 - 用户诉求：扫描当前工程并调整核心规则，使顶层本体只保存为 JSON、不进入 Neo4j，Neo4j 中禁止顶层本体与业务本体连边，并为业务本体增加交付前校验机制。
 - 当前处理：重写 `SKILL.md`、`AGENTS.md`、`workdir-spec.md`、`skill-intent.md` 和 `evals/evals.json`，同步更新顶层 / 业务模板、状态文件、连接说明与占位产物，并新增 `ontology-work/docs/business-ontology-validation.md`。
 - 关键变化：默认存储模式改为 `top-json / business-neo4j`；顶层本体正式结果固定写入 `ontology-work/outputs/top-ontology.json`；业务本体进入用户验收前必须完成顶层约束校验；Neo4j 中禁止顶层节点和顶层到业务本体的边。
