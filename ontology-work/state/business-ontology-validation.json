@@ -1,0 +1,6 @@
+{
+  "status": "not_started",
+  "delivery_ready": false,
+  "message": "No business ontology validation has been executed in this maintenance workspace yet.",
+  "validator_script": "scripts/validate_business_ontology.py"
+}

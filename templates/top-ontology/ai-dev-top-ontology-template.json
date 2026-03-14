@@ -7,6 +7,7 @@
   },
   "stability_contract": {
     "authoritative_storage": "ontology-work/outputs/top-ontology.json",
+    "compiled_constraints_output": "ontology-work/state/top-ontology-constraints.json",
     "storage_model": "top_class_graph_only",
     "persist_to_neo4j": false,
     "persist_top_ontology_node": false,
@@ -20,6 +21,7 @@
     },
     "strict_rules": [
       "top ontology must remain JSON-only and must not be written to Neo4j",
+      "every confirmed top ontology must be recompiled into ontology-work/state/top-ontology-constraints.json",
       "relations[].source and relations[].target must reference classes[].id",
       "relations[].type must reuse relation_categories[].name",
       "no extra relation edge types are allowed outside relation_categories[].name",

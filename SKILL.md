@@ -18,6 +18,7 @@ description: >
 1. 顶层本体
    - 负责定义类型边界、关系范畴、关系方向和最小属性约束。
    - 只允许保存为 JSON，作为业务本体的唯一 schema 来源。
+   - 每次生成、调整或确认后，都必须编译为独立约束文件。
 2. 业务本体
    - 围绕具体业务流程、业务场景和原材料逐步填充，且必须遵守顶层本体 schema。
    - 默认可写入 Neo4j 进行确认和调整，但交付前必须通过顶层约束校验。
@@ -44,10 +45,12 @@ description: >
 6. 顶层本体生成后，必须先进入确认闭环；未确认前不得进入业务本体。
 7. 进入业务本体前，必须通过原材料检查，并让用户指定当前业务流程 / 业务场景。
 8. 顶层本体、关系范畴字典以及顶层到业务本体的边，不允许写入 Neo4j。
-9. 业务本体生成后，必须先经过校验闭环；校验通过后，才能交付用户验收。
-10. 每轮用户交互都要更新工作笔记；关键确认项一旦确认，就立即回写状态文件。
-11. 每次对话结束时，都要主动给出下一步建议。
-12. 当用户要求生成可导入 OntologyStudio 的 JSON 包时，改用本地导出模块，并在开始导出前先确认 Review 已通过。
+9. 顶层本体每次生成、调整或确认后，必须运行 `scripts/compile_top_constraints.py`，刷新 `ontology-work/state/top-ontology-constraints.json`。
+10. 业务本体每次生成或调整后，必须先把当前流程草案写入 `ontology-work/state/business-ontology-validation-input.json`，再运行 `scripts/validate_business_ontology.py`。
+11. 业务本体生成后，必须先经过校验闭环；校验通过后，才能交付用户验收。
+12. 每轮用户交互都要更新工作笔记；关键确认项一旦确认，就立即回写状态文件。
+13. 每次对话结束时，都要主动给出下一步建议。
+14. 当用户要求生成可导入 OntologyStudio 的 JSON 包时，改用本地导出模块，并在开始导出前先确认 Review 已通过。
 
 ## 开始工作前先做什么
 
@@ -56,6 +59,7 @@ description: >
 1. `ontology-work/state/session-state.json`
 2. `ontology-work/docs/working-notes.md`
 3. `ontology-work/neo4j/connection.md`
+4. `ontology-work/state/top-ontology-constraints.json`（如果存在）
 
 优先恢复以下信息：
 
@@ -66,9 +70,10 @@ description: >
 5. 当前已确认的流程差异摘要
 6. 当前已盘点的材料清单与原材料目录
 7. 顶层本体状态与 JSON 路径
-8. 当前业务流程、业务本体状态与校验状态
-9. 当前推荐的下一步
-10. OntologyStudio 导出模块状态
+8. 顶层约束文件路径与最近编译时间
+9. 当前业务流程、业务本体状态与校验状态
+10. 当前推荐的下一步
+11. OntologyStudio 导出模块状态
 
 ### 工作区状态判定
 
@@ -109,6 +114,7 @@ Onboarding 的原则只有两条：
 3. 每个类别都可以在一个问题里给示例，但仍然只能属于同一类别。
 4. 如果用户明确要求业务本体也走 JSON 保存，则把业务本体存储模式切换为 `json`，不再强制要求创建 Neo4j 实例。
 5. 即使 Neo4j 信息尚未确认，也可以先推进顶层本体 JSON 草案；但进入业务本体 Neo4j 阶段前必须补齐该类别。
+6. 进入业务本体阶段时，禁止依赖长对话上下文回忆顶层规则；必须读取编译约束文件。
 
 ### Onboarding 最低动作
 
@@ -125,12 +131,13 @@ Onboarding 的原则只有两条：
 这意味着：
 
 1. 顶层本体正式结果只保存到 `ontology-work/outputs/top-ontology.json`。
-2. 顶层本体不得写入 Neo4j；Neo4j 中也不允许存在顶层与业务本体之间的关系。
-3. 业务本体默认写入 Neo4j 作为确认、调整和回写载体。
-4. `ontology-work/outputs/business-ontology.json` 默认不是主产物，只在以下情况写入：
+2. 顶层本体的机器规则源是 `ontology-work/state/top-ontology-constraints.json`。
+3. 顶层本体不得写入 Neo4j；Neo4j 中也不允许存在顶层与业务本体之间的关系。
+4. 业务本体默认写入 Neo4j 作为确认、调整和回写载体。
+5. `ontology-work/outputs/business-ontology.json` 默认不是主产物，只在以下情况写入：
    - 用户明确要求“把业务本体保存成 JSON”
    - 用户明确要求“导出一个业务本体 JSON 快照”
-5. 如果工作区是新的，且后续业务本体要走 Neo4j 模式，则必须先为当前工作目录绑定独立 Neo4j 实例。
+6. 如果工作区是新的，且后续业务本体要走 Neo4j 模式，则必须先为当前工作目录绑定独立 Neo4j 实例。
 
 ### Neo4j 边界
 
@@ -178,11 +185,13 @@ Onboarding 的原则只有两条：
 1. 在顶层本体生成前，确认工作区状态。
 2. 生成顶层本体草案。
 3. 把顶层本体写入 `ontology-work/outputs/top-ontology.json`。
-4. 更新 `ontology-work/docs/top-ontology.md`，标记当前状态为 `pending_confirmation`。
-5. 顶层本体调整通过自然语言反馈或 JSON 修订完成，不通过 Neo4j 调整。
-6. 用户反馈“调整完毕”或明确确认后：
-   - 以 `ontology-work/outputs/top-ontology.json` 中最新结果为准更新状态和说明文档
-7. 顶层本体未确认前，不允许进入业务本体。
+4. 运行 `python scripts/compile_top_constraints.py --top ontology-work/outputs/top-ontology.json --out ontology-work/state/top-ontology-constraints.json`。
+5. 更新 `ontology-work/docs/top-ontology.md` 和状态文件，标记当前状态为 `pending_confirmation`。
+6. 顶层本体调整通过自然语言反馈或 JSON 修订完成，不通过 Neo4j 调整。
+7. 用户反馈“调整完毕”或明确确认后：
+   - 以 `ontology-work/outputs/top-ontology.json` 中最新结果为准重新运行编译脚本，刷新约束文件
+   - 再更新状态和说明文档
+8. 顶层本体未确认前，不允许进入业务本体。
 
 ## 业务本体规则
 
@@ -209,6 +218,10 @@ Onboarding 的原则只有两条：
 
 业务本体必须遵守顶层本体定义的类型、属性、关系范畴和边方向约束。
 
+进入业务本体阶段时，必须先读取 `ontology-work/state/top-ontology-constraints.json`，不能依赖历史对话上下文记忆顶层规则。
+
+如果该文件不存在，或早于最新的 `top-ontology.json` 更新时间，业务本体流程必须阻断，先回到顶层约束编译步骤。
+
 边的表达规则：
 
 1. 关系 `type` 必须复用顶层本体已经定义的关系范畴。
@@ -222,7 +235,7 @@ Onboarding 的原则只有两条：
 
 至少校验以下内容：
 
-1. 节点类型是否全部来自 `top-ontology.json`
+1. 节点类型是否全部来自 `top-ontology-constraints.json`
 2. 关系范畴是否全部来自顶层本体定义
 3. 关系方向是否符合顶层本体约束
 4. 最小属性约束是否满足
@@ -232,35 +245,39 @@ Onboarding 的原则只有两条：
 
 执行规则：
 
-1. 校验结果写入 `ontology-work/docs/business-ontology-validation.md`
-2. 同步回写 `ontology-work/state/session-state.json`
-3. 校验失败时，不得交付用户验收，状态标记为 `validation_failed`
-4. 只有校验通过后，才能进入用户确认 / 验收闭环
+1. 先把当前流程草案规范化写入 `ontology-work/state/business-ontology-validation-input.json`
+2. 运行 `python scripts/validate_business_ontology.py --constraints ontology-work/state/top-ontology-constraints.json --business ontology-work/state/business-ontology-validation-input.json --report-json ontology-work/state/business-ontology-validation.json --report-md ontology-work/docs/business-ontology-validation.md --process-name <当前流程名>`
+3. 校验结果写入 `ontology-work/state/business-ontology-validation.json` 和 `ontology-work/docs/business-ontology-validation.md`
+4. 同步回写 `ontology-work/state/session-state.json`
+5. 校验失败时，不得交付用户验收，状态标记为 `validation_failed`
+6. 只有校验通过后，才能进入用户确认 / 验收闭环
 
 ### 业务本体流程
 
 1. 先确认当前要处理的业务流程 / 业务场景。
 2. 围绕单一业务流程扫描资料，不要一次覆盖全部业务域。
-3. 生成业务本体草案。
-4. 基于 `ontology-work/outputs/top-ontology.json` 执行预交付校验。
-5. 如果校验失败：
+3. 读取 `ontology-work/state/top-ontology-constraints.json` 作为唯一规则源。
+4. 生成业务本体草案。
+5. 把当前流程草案写入 `ontology-work/state/business-ontology-validation-input.json`。
+6. 基于 `ontology-work/state/top-ontology-constraints.json` 运行验证脚本，执行预交付校验。
+7. 如果校验失败：
    - 输出失败原因
    - 更新校验报告和状态文件
    - 阻断交付
-6. 如果校验通过且当前模式是 `neo4j`：
+8. 如果校验通过且当前模式是 `neo4j`：
    - 只把业务节点和业务关系写入当前工作目录专用 Neo4j 实例
    - 明确告诉用户本轮覆盖的流程、节点数、关系数
    - 给出确认查询与调整方式
    - 把导入 / 调整 Cypher 写入 `ontology-work/cypher/cypher-log.md`
    - 把当前业务流程状态标记为 `pending_confirmation`
-7. 如果校验通过且当前模式是 `json`：
+9. 如果校验通过且当前模式是 `json`：
    - 仅在用户明确要求时写入 `ontology-work/outputs/business-ontology.json`
    - 明确说明该 JSON 是显式导出结果，不是默认模式
    - 把当前业务流程状态标记为 `pending_confirmation`
-8. 用户反馈“调整完毕”后：
+10. 用户反馈“调整完毕”后：
    - 如果当前模式是 `neo4j`，以 Neo4j 中最新业务图结果为准重新执行校验
    - 只有复检通过后，才能进入最终验收确认
-9. 当前流程未确认前，不允许自动切换到下一个流程。
+11. 当前流程未确认前，不允许自动切换到下一个流程。
 
 ## OntologyStudio JSON 导出模块
 
@@ -290,11 +307,14 @@ Onboarding 的原则只有两条：
 至少持续维护：
 
 1. `ontology-work/state/session-state.json`
-2. `ontology-work/docs/working-notes.md`
-3. `ontology-work/docs/top-ontology.md`
-4. `ontology-work/docs/business-ontology-validation.md`
-5. `ontology-work/neo4j/connection.md`
-6. `ontology-work/cypher/cypher-log.md`
+2. `ontology-work/state/top-ontology-constraints.json`
+3. `ontology-work/state/business-ontology-validation-input.json`
+4. `ontology-work/state/business-ontology-validation.json`
+5. `ontology-work/docs/working-notes.md`
+6. `ontology-work/docs/top-ontology.md`
+7. `ontology-work/docs/business-ontology-validation.md`
+8. `ontology-work/neo4j/connection.md`
+9. `ontology-work/cypher/cypher-log.md`
 
 正式 / 可选产物：
 
@@ -317,14 +337,22 @@ Onboarding 的原则只有两条：
    - `storage_mode`
    - `confirmation_mode`
    - `last_output_path`
+   - `compiled_constraints_path`
+   - `constraints_compiled_at`
+   - `constraints_compiler_script`
 10. 当前业务流程与业务本体状态
     - `current_process`
     - `status`
     - `storage_mode`
     - `confirmation_mode`
 11. 业务本体验证状态
+    - `input_path`
     - `status`
     - `report_path`
+    - `report_json_path`
+    - `constraint_source_path`
+    - `validator_script`
+    - `delivery_ready`
     - `last_validated_at`
 12. 阻断原因
 13. OntologyStudio 导出模块状态
@@ -359,21 +387,24 @@ Onboarding 的原则只有两条：
 
 1. 顶层本体只保存为 JSON
 2. 当前 JSON 文件路径
-3. 当前是否等待用户确认
+3. 当前约束文件路径和最近编译时间
+4. 当前是否等待用户确认
 
 如果当前处于业务本体 Neo4j 模式，还要补充：
 
 1. 当前是否已绑定当前工作目录专用实例
 2. 当前导入的是哪个业务流程的业务本体
 3. 当前推荐的确认查询
-4. 当前校验是否通过
-5. 如有手工调整，是否等待用户反馈“调整完毕”
+4. 当前约束文件来源路径
+5. 当前校验是否通过
+6. 如有手工调整，是否等待用户反馈“调整完毕”
 
 如果当前处于业务本体 JSON 模式，还要补充：
 
 1. 这是因为用户明确要求业务本体 JSON 保存
 2. 当前 JSON 文件路径
-3. 当前校验是否通过
+3. 当前约束文件来源路径
+4. 当前校验是否通过
 
 如果当前处于 OntologyStudio 导出模块，还要补充：
 
@@ -391,8 +422,9 @@ Onboarding 的原则只有两条：
 6. 不要在没有原材料时继续执行业务本体生成。
 7. 不要在没有业务流程名称时直接生成业务本体。
 8. 不要把 `relation_name` 误写成节点属性或新的关系类型。
-9. 不要在业务本体验证未通过时交付用户验收。
-10. 不要在当前流程仍待确认时直接切到下一个流程。
-11. 不要只在上下文里记住状态而不落盘。
-12. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
-13. 不要在未收到用户 Review 确认前启动 OntologyStudio 导出模块。
+9. 不要在业务本体阶段只依赖长上下文记住顶层规则，而不重新读取约束文件。
+10. 不要在业务本体验证未通过时交付用户验收。
+11. 不要在当前流程仍待确认时直接切到下一个流程。
+12. 不要只在上下文里记住状态而不落盘。
+13. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
+14. 不要在未收到用户 Review 确认前启动 OntologyStudio 导出模块。

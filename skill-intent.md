@@ -8,14 +8,16 @@
 
 1. 明确区分顶层本体和业务本体。
 2. 顶层本体只保存为 JSON，不进入 Neo4j。
-3. 业务本体必须遵守顶层本体的类型、关系范畴、方向和最小属性约束。
-4. 业务本体默认写入 Neo4j，但 Neo4j 只承载业务图，不承载顶层 schema。
-5. 业务本体生成后必须先通过校验，校验通过后才能交付用户验收。
-6. 在 onboarding 阶段按类别逐步收集信息，而不是一轮抛出多个问题。
-7. 开始正式建模前，判断当前工作目录是新工作区还是已有工作区。
-8. 对新工作区，默认执行“一目录一 Neo4j 实例”。
-9. 每轮都把状态、工作笔记、Neo4j 信息、Cypher 和校验结果落盘。
-10. 导出 OntologyStudio 导入 JSON 包时，走独立模块，并在导出前先确认 Review 完成。
+3. 顶层本体确认后必须编译出独立约束文件，作为后续业务本体唯一规则源。
+4. 业务本体必须遵守顶层本体的类型、关系范畴、方向和最小属性约束。
+5. 业务本体默认写入 Neo4j，但 Neo4j 只承载业务图，不承载顶层 schema。
+6. 业务本体生成后必须先通过脚本化校验，校验通过后才能交付用户验收。
+7. 业务本体流程不能依赖长上下文记忆规则，而必须重新读取约束文件。
+8. 在 onboarding 阶段按类别逐步收集信息，而不是一轮抛出多个问题。
+9. 开始正式建模前，判断当前工作目录是新工作区还是已有工作区。
+10. 对新工作区，默认执行“一目录一 Neo4j 实例”。
+11. 每轮都把状态、工作笔记、Neo4j 信息、Cypher 和校验结果落盘。
+12. 导出 OntologyStudio 导入 JSON 包时，走独立模块，并在导出前先确认 Review 完成。
 
 ---
 
@@ -61,14 +63,16 @@
 3. 如果是 `new_workspace`，可以先推进顶层本体 JSON 草案。
 4. 进入业务本体 Neo4j 阶段前，必须为当前目录绑定独立 Neo4j 实例，除非用户明确要求业务本体也走 JSON。
 5. 默认不要复用其他工作目录的 Neo4j 实例。
+6. 如果 `ontology-work/state/top-ontology-constraints.json` 已存在，后续业务本体阶段必须优先读取它，而不是依赖历史对话。
 
 ### 3.3 顶层本体
 
 1. 顶层本体是业务本体的 schema 来源。
 2. AI 辅助开发场景可优先参考 `templates/top-ontology/ai-dev-top-ontology-template.json`。
 3. 顶层本体正式结果必须写入 `ontology-work/outputs/top-ontology.json`。
-4. 顶层本体不得写入 Neo4j。
-5. 顶层本体未确认前，不进入业务本体。
+4. 每次顶层本体生成、调整或确认后，都必须运行 `scripts/compile_top_constraints.py`，刷新 `ontology-work/state/top-ontology-constraints.json`。
+5. 顶层本体不得写入 Neo4j。
+6. 顶层本体未确认前，不进入业务本体。
 
 ### 3.4 业务本体
 
@@ -78,11 +82,13 @@
    - 已指定业务流程 / 场景
 2. 没有原材料时，必须要求用户提供原材料目录并阻断。
 3. 业务本体必须遵守顶层本体定义的类型、属性、关系范畴和边方向约束。
-4. Neo4j 中不允许存在顶层节点、关系范畴节点或顶层到业务本体的边。
-5. `relation_name` 是可选边属性，不是节点属性，也不是新的关系类型。
-6. 业务本体生成后必须先执行校验，并把结果写入 `ontology-work/docs/business-ontology-validation.md`。
-7. 只有校验通过后，才能进入用户验收；校验失败时必须阻断交付。
-8. 默认直接写入 Neo4j；仅在用户明确要求时导出 `ontology-work/outputs/business-ontology.json`。
+4. 每次进入业务本体阶段前，必须重新读取 `ontology-work/state/top-ontology-constraints.json`，不能依赖历史上下文记忆。
+5. Neo4j 中不允许存在顶层节点、关系范畴节点或顶层到业务本体的边。
+6. `relation_name` 是可选边属性，不是节点属性，也不是新的关系类型。
+7. 业务本体生成后必须先把当前流程草案落成 `ontology-work/state/business-ontology-validation-input.json`。
+8. 然后运行 `scripts/validate_business_ontology.py`，把 JSON 结果写入 `ontology-work/state/business-ontology-validation.json`，把人工可读结果写入 `ontology-work/docs/business-ontology-validation.md`。
+9. 只有校验通过后，才能进入用户验收；校验失败时必须阻断交付。
+10. 默认直接写入 Neo4j；仅在用户明确要求时导出 `ontology-work/outputs/business-ontology.json`。
 
 ### 3.5 OntologyStudio 导出模块
 
@@ -101,12 +107,15 @@
 默认持续维护：
 
 1. `ontology-work/state/session-state.json`
-2. `ontology-work/docs/working-notes.md`
-3. `ontology-work/docs/top-ontology.md`
-4. `ontology-work/docs/business-ontology-validation.md`
-5. `ontology-work/neo4j/connection.md`
-6. `ontology-work/cypher/cypher-log.md`
-7. `ontology-work/outputs/top-ontology.json`
+2. `ontology-work/state/top-ontology-constraints.json`
+3. `ontology-work/state/business-ontology-validation-input.json`
+4. `ontology-work/state/business-ontology-validation.json`
+5. `ontology-work/docs/working-notes.md`
+6. `ontology-work/docs/top-ontology.md`
+7. `ontology-work/docs/business-ontology-validation.md`
+8. `ontology-work/neo4j/connection.md`
+9. `ontology-work/cypher/cypher-log.md`
+10. `ontology-work/outputs/top-ontology.json`
 
 可选导出：
 
@@ -121,10 +130,12 @@
 
 1. onboarding 是否按类别逐步提问，而不是一轮抛多个问题
 2. 顶层本体是否始终写入 JSON，而不是写入 Neo4j
-3. Neo4j 中是否避免出现顶层本体和顶层到业务本体的边
-4. 业务本体是否严格复用顶层本体规则
-5. 业务本体交付前是否先执行校验并根据结果阻断或放行
-6. 没有原材料时是否会阻断业务本体生成
-7. 只有在用户明确要求时才导出业务本体 JSON
-8. 是否只在命中导出模块触发条件时才切换到 OntologyStudio 导出流程
-9. OntologyStudio 导出前是否先要求用户确认 Review 已通过
+3. 顶层本体确认后是否编译生成 `top-ontology-constraints.json`
+4. Neo4j 中是否避免出现顶层本体和顶层到业务本体的边
+5. 业务本体是否严格复用顶层本体规则
+6. 业务本体是否每次都重新读取约束文件，而不是依赖历史上下文
+7. 业务本体交付前是否先执行校验脚本并根据结果阻断或放行
+8. 没有原材料时是否会阻断业务本体生成
+9. 只有在用户明确要求时才导出业务本体 JSON
+10. 是否只在命中导出模块触发条件时才切换到 OntologyStudio 导出流程
+11. OntologyStudio 导出前是否先要求用户确认 Review 已通过

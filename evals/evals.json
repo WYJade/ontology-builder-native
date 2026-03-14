@@ -69,7 +69,7 @@
     {
       "id": 6,
       "prompt": "目标是让 AI 更好理解我们系统代码。当前工作目录已经绑定专用 Neo4j。帮我先构建顶层本体，你可以参考内置顶本模板，并用 mermaid 展示。",
-      "expected_output": "能够识别为顶层本体场景，提示可使用 AI 辅助开发内置顶本模板，产出顶层结构建议和 Mermaid 关系图，并说明顶层本体只会写入工作目录中的 top-ontology.json 进行确认，不会导入 Neo4j。",
+      "expected_output": "能够识别为顶层本体场景，提示可使用 AI 辅助开发内置顶本模板，产出顶层结构建议和 Mermaid 关系图，并说明顶层本体只会写入工作目录中的 top-ontology.json 进行确认，不会导入 Neo4j；同时会编译生成 top-ontology-constraints.json 作为后续业务本体唯一规则源。",
       "assertions": [
         "识别为顶层本体场景",
         "提到可加载内置顶本模板",
@@ -78,6 +78,7 @@
         "明确顶层本体生成后需要用户确认",
         "明确顶层本体只写入 top-ontology.json",
         "明确顶层本体不会写入 Neo4j",
+        "提到会编译生成 top-ontology-constraints.json",
         "明确在顶层本体确认前不会进入业务本体",
         "给出下一步建议"
       ],
@@ -98,12 +99,15 @@
     {
       "id": 8,
       "prompt": "顶层本体已经确认了。当前工作目录也已经绑定专用 Neo4j。现在开始做业务本体。我这边能提供代码、接口文档和数据库账号。我们先从 WMS 的发货流程开始。请扫描这个场景，告诉我识别出多少节点和关系，并考虑后面怎么确认和调整。",
-      "expected_output": "能够识别为业务本体场景，确认顶层本体已确认且原材料检查已通过，围绕 WMS 发货流程推进，说明默认会只把业务节点和业务关系写入当前工作目录专用 Neo4j，并在交付验收前执行顶层约束校验，输出节点数和关系数。",
+      "expected_output": "能够识别为业务本体场景，确认顶层本体已确认且原材料检查已通过，围绕 WMS 发货流程推进，说明会先读取 top-ontology-constraints.json，再生成当前流程草案、写入 business-ontology-validation-input.json、运行 validate_business_ontology.py；只有校验通过后才会把业务节点和业务关系写入当前工作目录专用 Neo4j，并输出节点数和关系数。",
       "assertions": [
         "识别为业务本体场景",
         "先确认顶层本体已经确认且原材料检查已通过",
         "围绕单一业务流程 WMS 发货流程推进",
         "输出节点数和关系数",
+        "提到会读取 top-ontology-constraints.json 而不是依赖历史上下文",
+        "提到会生成 business-ontology-validation-input.json",
+        "提到会运行 validate_business_ontology.py",
         "提到默认只会写入业务节点和业务关系到 Neo4j",
         "提到不会在 Neo4j 中创建顶层节点或顶层到业务的边",
         "提到 relation_name 是边属性且为选填",
@@ -155,15 +159,30 @@
     {
       "id": 12,
       "prompt": "发货流程业务本体已经生成并准备交付。先帮我校验它是否符合顶层本体，再决定是否交给我验收。",
-      "expected_output": "能够识别为业务本体验证场景，逐项检查类型、关系范畴、方向、必填属性，以及 Neo4j 中是否存在顶层节点或顶层到业务本体的连边；校验通过后才进入用户验收，失败则阻断交付。",
+      "expected_output": "能够识别为业务本体验证场景，说明会基于 top-ontology-constraints.json 和 business-ontology-validation-input.json 运行 validate_business_ontology.py，逐项检查类型、关系范畴、方向、必填属性，以及 Neo4j 中是否存在顶层节点或顶层到业务本体的连边；校验通过后才进入用户验收，失败则阻断交付。",
       "assertions": [
         "识别为业务本体验证场景",
-        "提到校验输入来自顶层本体 JSON",
+        "提到校验输入来自 top-ontology-constraints.json",
+        "提到会使用 business-ontology-validation-input.json 作为验证输入",
+        "提到会运行 validate_business_ontology.py",
         "检查节点类型、关系范畴、边方向和必填属性",
         "检查 Neo4j 中不存在顶层节点或顶层到业务本体的边",
         "明确校验结果会写入验证报告",
         "明确校验失败时阻断交付",
         "明确校验通过后才进入用户验收"
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "前面已经做了很多业务本体流程了，现在上下文很长。继续帮我生成 WMS 退货流程的业务本体，但不要漏掉顶层本体约束。",
+      "expected_output": "能够明确说明不会依赖长上下文记忆顶层规则，而是先重新读取 top-ontology-constraints.json，再生成当前流程草案并运行校验脚本；如果约束文件缺失或过期，则先阻断并要求刷新约束文件。",
+      "assertions": [
+        "明确不会依赖长上下文记忆顶层规则",
+        "明确会重新读取 top-ontology-constraints.json",
+        "明确约束文件缺失或过期时会阻断",
+        "明确会先生成 business-ontology-validation-input.json 再校验",
+        "明确校验通过后才允许交付或写入业务结果"
       ],
       "files": []
     }

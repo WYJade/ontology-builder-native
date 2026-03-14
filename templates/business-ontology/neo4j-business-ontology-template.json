@@ -18,6 +18,9 @@
     "node_type_source": "top_ontology.classes[].id",
     "edge_type_source": "top_ontology.relation_categories[].name",
     "relation_name_location": "edges[].properties.relation_name",
+    "constraint_source_path": "ontology-work/state/top-ontology-constraints.json",
+    "validation_input_path": "ontology-work/state/business-ontology-validation-input.json",
+    "validator_script": "scripts/validate_business_ontology.py",
     "top_ontology_node_required": false,
     "top_nodes_allowed_in_neo4j": false,
     "top_to_business_edges_allowed_in_neo4j": false
@@ -59,6 +62,8 @@
   ],
   "validation": {
     "status": "<pass|warning|fail>",
+    "constraint_source": "ontology-work/state/top-ontology-constraints.json",
+    "validator_script": "scripts/validate_business_ontology.py",
     "required_checks": [
       "node types must exist in top ontology",
       "edge types must exist in top ontology relation categories",

@@ -11,6 +11,9 @@
 - 当前业务本体验证状态：`not_started`，已补充验证报告文件规范
 - 下一步：复查是否还有残留的“顶层本体写入 Neo4j”或“业务本体无需校验即可交付”的旧口径。
 
+- 追加维护：引入 `scripts/compile_top_constraints.py` 和 `scripts/validate_business_ontology.py`，把顶层规则编译为 `ontology-work/state/top-ontology-constraints.json`，并要求业务本体每次先生成 `business-ontology-validation-input.json`，再输出 `business-ontology-validation.json` 和 Markdown 报告。
+- 追加目标：避免业务本体在大上下文后期继续依赖聊天记忆规则，改为强制读取约束文件并通过脚本门禁。
+
 ## 2026-03-13
 
 - 场景：skill 维护
