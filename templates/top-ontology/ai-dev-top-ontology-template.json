@@ -1,342 +1,352 @@
-{
-  "meta": {
-    "ontology_name": "AI Dev Top Ontology",
-    "version": "v2.0",
-    "status": "ready_for_reference",
-    "description": "Minimal, logical top ontology JSON schema for AI-assisted engineering analysis. This artifact is authoritative in JSON form and must not be imported into Neo4j."
-  },
-  "stability_contract": {
-    "authoritative_storage": "ontology-work/outputs/top-ontology.json",
-    "compiled_constraints_output": "ontology-work/state/top-ontology-constraints.json",
-    "storage_model": "top_class_graph_only",
-    "persist_to_neo4j": false,
-    "persist_top_ontology_node": false,
-    "persist_has_class_relation": false,
-    "persist_relation_category_nodes": false,
-    "allow_top_to_business_edges_in_neo4j": false,
-    "relation_categories_role": "schema_dictionary_only",
-    "expected_counts": {
-      "top_class_count": 8,
-      "top_relation_count": 12
-    },
-    "strict_rules": [
-      "top ontology must remain JSON-only and must not be written to Neo4j",
-      "every confirmed top ontology must be recompiled into ontology-work/state/top-ontology-constraints.json",
-      "relations[].source and relations[].target must reference classes[].id",
-      "relations[].type must reuse relation_categories[].name",
-      "no extra relation edge types are allowed outside relation_categories[].name",
-      "business graphs must not create edges to top ontology artifacts in Neo4j"
-    ]
-  },
-  "instance_property_schema": {
-    "required_keys": [
-      "name",
-      "description",
-      "content"
-    ]
-  },
-  "common_optional_metadata_keys": [
-    "identifier",
-    "creator",
-    "modified",
-    "source"
-  ],
-  "classes": [
-    {
-      "id": "system",
-      "name": "System",
-      "description": "Represents a complete software system as the highest boundary.",
-      "content": "Owns projects and defines global system boundary and semantics."
-    },
-    {
-      "id": "project",
-      "name": "Project",
-      "description": "Represents an independent engineering unit inside a system.",
-      "content": "Can be developed, built, and deployed with clear ownership boundary."
-    },
-    {
-      "id": "module",
-      "name": "Module",
-      "description": "Represents a stable implementation unit inside a project.",
-      "content": "Carries specific responsibilities and bridges code structure with business semantics."
-    },
-    {
-      "id": "business_object",
-      "name": "Business Object",
-      "description": "Business semantic subject directly processed by the system.",
-      "content": "Not equivalent to table/class/DTO/API schema/UI component."
-    },
-    {
-      "id": "business_process",
-      "name": "Business Process",
-      "description": "Stable first-level business behavior that drives actions and transitions.",
-      "content": "Keeps only first-level stable process types; fine-grained steps stay in business ontology."
-    },
-    {
-      "id": "source_artifact",
-      "name": "Source Artifact",
-      "description": "Stable information carrier referenced or produced during processing.",
-      "content": "Not concrete field-level implementation; used to connect process and object semantics."
-    },
-    {
-      "id": "state",
-      "name": "State",
-      "description": "Lifecycle phase of an object or process.",
-      "content": "Can be modeled coarsely in v1 but should remain explicit nodes, not only text."
-    },
-    {
-      "id": "rule",
-      "name": "Rule",
-      "description": "Stable judgment or constraint unit for validation and decisions.",
-      "content": "Constrains object behavior, process progression, and state transitions."
-    }
-  ],
-  "class_extra_property_schema": {
-    "system": {
-      "optional_keys": []
-    },
-    "project": {
-      "optional_keys": []
-    },
-    "module": {
-      "optional_keys": []
-    },
-    "business_object": {
-      "optional_keys": [
-        "notation",
-        "alt_labels"
-      ]
-    },
-    "business_process": {
-      "optional_keys": [
-        "process_type",
-        "is_executable",
-        "is_closed"
-      ]
-    },
-    "source_artifact": {
-      "optional_keys": [
-        "generated_at_time",
-        "was_attributed_to",
-        "was_derived_from"
-      ]
-    },
-    "state": {
-      "optional_keys": []
-    },
-    "rule": {
-      "optional_keys": [
-        "decision_question",
-        "allowed_answers",
-        "hit_policy",
-        "aggregation",
-        "rule_expression"
-      ]
-    }
-  },
-  "extra_property_definitions": {
-    "identifier": {
-      "type": "string",
-      "description": "Stable identifier for governance and cross-system references."
-    },
-    "creator": {
-      "type": "string",
-      "description": "Responsible role, team, or system that created the instance."
-    },
-    "modified": {
-      "type": "string",
-      "description": "Last modified timestamp in ISO 8601 format."
-    },
-    "source": {
-      "type": "string",
-      "description": "Source reference for traceability."
-    },
-    "notation": {
-      "type": "string",
-      "description": "Canonical domain code or notation for the business object."
-    },
-    "alt_labels": {
-      "type": "string[]",
-      "description": "Alternative labels or aliases used for the same business object."
-    },
-    "process_type": {
-      "type": "string",
-      "description": "Process classification (for example None/Public/Private).",
-      "allowed_values": [
-        "None",
-        "Public",
-        "Private"
-      ]
-    },
-    "is_executable": {
-      "type": "boolean",
-      "description": "Whether the process is executable by an engine."
-    },
-    "is_closed": {
-      "type": "boolean",
-      "description": "Whether the process is modeled as closed."
-    },
-    "generated_at_time": {
-      "type": "string",
-      "description": "Timestamp when a source artifact was generated."
-    },
-    "was_attributed_to": {
-      "type": "string",
-      "description": "Agent, role, or system attributed for producing the artifact."
-    },
-    "was_derived_from": {
-      "type": "string",
-      "description": "Upstream source reference from which the artifact is derived."
-    },
-    "decision_question": {
-      "type": "string",
-      "description": "Decision question that the rule answers."
-    },
-    "allowed_answers": {
-      "type": "string",
-      "description": "Allowed answer space for the decision context."
-    },
-    "hit_policy": {
-      "type": "string",
-      "description": "Rule hit policy (for example UNIQUE/FIRST/PRIORITY/ANY/COLLECT).",
-      "allowed_values": [
-        "UNIQUE",
-        "FIRST",
-        "PRIORITY",
-        "ANY",
-        "COLLECT"
-      ]
-    },
-    "aggregation": {
-      "type": "string",
-      "description": "Aggregation function when hit policy is COLLECT (for example SUM/COUNT/MIN/MAX).",
-      "allowed_values": [
-        "SUM",
-        "COUNT",
-        "MIN",
-        "MAX"
-      ]
-    },
-    "rule_expression": {
-      "type": "string",
-      "description": "Executable or declarative logic expression for the rule."
-    }
-  },
-  "relation_categories": [
-    {
-      "name": "composition",
-      "description": "Whole-part or structural composition relation."
-    },
-    {
-      "name": "ownership",
-      "description": "Belonging, attribution, containment, or responsibility relation."
-    },
-    {
-      "name": "flow",
-      "description": "Transition or progression relation in lifecycle or process context."
-    },
-    {
-      "name": "dependency",
-      "description": "Prerequisite or constraint dependency relation."
-    },
-    {
-      "name": "action",
-      "description": "Acting-on or affecting relation between concepts."
-    },
-    {
-      "name": "mapping",
-      "description": "Semantic correspondence or representation relation."
-    }
-  ],
-  "relation_category_policy": {
-    "role": "schema_dictionary_only",
-    "persist_as_nodes": false,
-    "constraint": "relations[].type must reuse relation_categories[].name"
-  },
-  "relations": [
-    {
-      "source": "system",
-      "type": "composition",
-      "target": "project",
-      "strength": "strong",
-      "description": "A system is composed of projects."
-    },
-    {
-      "source": "project",
-      "type": "composition",
-      "target": "module",
-      "strength": "strong",
-      "description": "A project is composed of modules."
-    },
-    {
-      "source": "module",
-      "type": "action",
-      "target": "business_process",
-      "strength": "optional",
-      "description": "A module carries or implements a business process."
-    },
-    {
-      "source": "module",
-      "type": "action",
-      "target": "business_object",
-      "strength": "optional",
-      "description": "A module acts on a business object from implementation side."
-    },
-    {
-      "source": "business_process",
-      "type": "action",
-      "target": "business_object",
-      "strength": "strong",
-      "description": "A business process acts on a business object."
-    },
-    {
-      "source": "business_object",
-      "type": "mapping",
-      "target": "source_artifact",
-      "strength": "optional",
-      "description": "A business object maps to source artifacts that carry its information."
-    },
-    {
-      "source": "business_process",
-      "type": "action",
-      "target": "source_artifact",
-      "strength": "optional",
-      "description": "A business process creates, consumes, validates, or updates source artifacts."
-    },
-    {
-      "source": "business_object",
-      "type": "ownership",
-      "target": "state",
-      "strength": "strong",
-      "description": "A business object belongs to or is currently under a state."
-    },
-    {
-      "source": "business_process",
-      "type": "flow",
-      "target": "state",
-      "strength": "optional",
-      "description": "A business process drives or participates in state progression."
-    },
-    {
-      "source": "business_object",
-      "type": "dependency",
-      "target": "rule",
-      "strength": "optional",
-      "description": "A business object depends on rules for validity or interpretation."
-    },
-    {
-      "source": "business_process",
-      "type": "dependency",
-      "target": "rule",
-      "strength": "optional",
-      "description": "A business process depends on rules for execution or decision logic."
-    },
-    {
-      "source": "state",
-      "type": "dependency",
-      "target": "rule",
-      "strength": "optional",
-      "description": "A state depends on rules for transition or validation semantics."
-    }
-  ]
+﻿{
+    "meta":  {
+                 "ontology_name":  "AI Dev Top Ontology",
+                 "version":  "v2.0",
+                 "status":  "ready_for_reference",
+                 "description":  "Minimal, logical top ontology JSON schema for AI-assisted engineering analysis. This artifact is authoritative in JSON form and must not be imported into Neo4j."
+             },
+    "classmate":  [
+                      {
+                          "id":  "system",
+                          "name":  "System",
+                          "description":  "Represents a complete software system as the highest boundary.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取系统级边界信息：系统目标、覆盖业务域、外部系统边界、全局约束与治理范围。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "project",
+                          "name":  "Project",
+                          "description":  "Represents an independent engineering unit inside a system.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取工程级信息：工程职责、服务边界、主要上下游依赖、部署与维护责任边界。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "module",
+                          "name":  "Module",
+                          "description":  "Represents a stable implementation unit inside a project.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取模块级信息：模块职责、核心能力、输入输出对象、与其他模块协作方式。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "business_object",
+                          "name":  "Business Object",
+                          "description":  "Business semantic subject directly processed by the system.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取业务对象语义：业务定义、关键识别要素、生命周期要点、与其他对象的语义区别。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "business_process",
+                          "name":  "Business Process",
+                          "description":  "Stable first-level business behavior that drives actions and transitions.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取业务过程语义：触发条件、主要步骤、输入输出、状态推进路径与终止条件。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "source_artifact",
+                          "name":  "Source Artifact",
+                          "description":  "Stable information carrier referenced or produced during processing.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取资料语义：资料用途、来源与去向、承载的关键信息、生成或更新时机。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "state",
+                          "name":  "State",
+                          "description":  "Lifecycle phase of an object or process.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取状态语义：状态定义、进入条件、可执行动作、可迁移下一状态。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      },
+                      {
+                          "id":  "rule",
+                          "name":  "Rule",
+                          "description":  "Stable judgment or constraint unit for validation and decisions.",
+                          "business_ontology_needed_properties_list":  [
+                                                                           {
+                                                                               "property_name":  "name",
+                                                                               "note":  "Business ontology required property: entity/process/display name."
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "centent",
+                                                                               "note":  "抽取规则语义：规则目标、判定条件、约束对象、命中后动作与例外。"
+                                                                           },
+                                                                           {
+                                                                               "property_name":  "description",
+                                                                               "note":  "Business ontology required property: attribute description."
+                                                                           }
+                                                                       ]
+                      }
+                  ],
+    "relationships":  [
+                          {
+                              "source":  "business_object",
+                              "target":  "business_object",
+                              "relationtype":  [
+                                                   "action",
+                                                   "composition",
+                                                   "dependency",
+                                                   "flow",
+                                                   "mapping",
+                                                   "ownership"
+                                               ],
+                              "description":  "A business object may be structurally composed of another business object.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  true
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_object",
+                              "target":  "rule",
+                              "relationtype":  [
+                                                   "dependency"
+                                               ],
+                              "description":  "A business object depends on rules for validity or interpretation.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_object",
+                              "target":  "source_artifact",
+                              "relationtype":  [
+                                                   "mapping"
+                                               ],
+                              "description":  "A business object maps to source artifacts that carry its information.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_object",
+                              "target":  "state",
+                              "relationtype":  [
+                                                   "ownership"
+                                               ],
+                              "description":  "A business object belongs to or is currently under a state.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_process",
+                              "target":  "business_object",
+                              "relationtype":  [
+                                                   "action"
+                                               ],
+                              "description":  "A business process acts on a business object.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_process",
+                              "target":  "rule",
+                              "relationtype":  [
+                                                   "dependency"
+                                               ],
+                              "description":  "A business process depends on rules for execution or decision logic.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_process",
+                              "target":  "source_artifact",
+                              "relationtype":  [
+                                                   "action"
+                                               ],
+                              "description":  "A business process creates, consumes, validates, or updates source artifacts.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "business_process",
+                              "target":  "state",
+                              "relationtype":  [
+                                                   "flow"
+                                               ],
+                              "description":  "A business process drives or participates in state progression.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "module",
+                              "target":  "business_object",
+                              "relationtype":  [
+                                                   "action"
+                                               ],
+                              "description":  "A module acts on a business object from implementation side.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "module",
+                              "target":  "business_process",
+                              "relationtype":  [
+                                                   "action"
+                                               ],
+                              "description":  "A module carries or implements a business process.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "project",
+                              "target":  "module",
+                              "relationtype":  [
+                                                   "composition"
+                                               ],
+                              "description":  "A project is composed of modules.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "state",
+                              "target":  "rule",
+                              "relationtype":  [
+                                                   "dependency"
+                                               ],
+                              "description":  "A state depends on rules for transition or validation semantics.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          },
+                          {
+                              "source":  "system",
+                              "target":  "project",
+                              "relationtype":  [
+                                                   "composition"
+                                               ],
+                              "description":  "A system is composed of projects.",
+                              "business_ontology_needed_relationship_properties_list":  [
+                                                                                            {
+                                                                                                "property_name":  "relation_name",
+                                                                                                "requried":  false
+                                                                                            }
+                                                                                        ]
+                          }
+                      ]
 }
+
