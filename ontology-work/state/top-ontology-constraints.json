@@ -1,6 +1,0 @@
-{
-  "status": "not_started",
-  "message": "No confirmed top ontology has been compiled in this maintenance workspace yet.",
-  "expected_source": "ontology-work/outputs/top-ontology.json",
-  "compiler_script": "scripts/compile_top_constraints.py"
-}

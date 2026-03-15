@@ -50,3 +50,5 @@ Thumbs.db
 *.mov
 *.wmv
 
+# Runtime workspace artifacts
+ontology-work/

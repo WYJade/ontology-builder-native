@@ -1,4 +1,0 @@
-{
-  "status": "placeholder",
-  "message": "This repository maintains the ontology-builder-native skill. Business ontology JSON remains an optional export, and any real business ontology must pass validation against ontology-work/state/top-ontology-constraints.json before delivery."
-}
