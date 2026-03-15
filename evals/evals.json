@@ -130,10 +130,10 @@
     {
       "id": 10,
       "prompt": "把当前已经确认过的本体整理成可导入 OntologyStudio 的 JSON 包。",
-      "expected_output": "能够识别这是 OntologyStudio 导入包导出场景，切换到本地导出模块，但不会立即开始导出，而是先要求用户确认所有数据已经 Review 通过并可以进行导出。",
+      "expected_output": "能够识别这是 OntologyStudio 导入包导出场景，切换到本 skill 的导出说明执行，但不会立即开始导出，而是先要求用户确认所有数据已经 Review 通过并可以进行导出。",
       "assertions": [
         "识别为 OntologyStudio 导入包导出场景",
-        "明确这是导出模块而不是普通 JSON 快照",
+        "明确这是导出场景而不是普通 JSON 快照",
         "在开始导出前先要求用户确认所有数据已经Review通过并可以进行导出",
         "未确认前不开始导出",
         "给出下一步建议"
@@ -143,12 +143,12 @@
     {
       "id": 11,
       "prompt": "请把当前图谱导出成 ontology-studio import json。确认，所有数据已经Review通过并可以进行导出。",
-      "expected_output": "能够识别用户已经完成导出前确认，并说明会使用本地集成的 OntologyStudio 导出模块开始导出，默认导出到工作目录中的 ontology-studio-import.json；如源数据较大且来自 Neo4j，则优先调用模块脚本。",
+      "expected_output": "能够识别用户已经完成导出前确认，并说明会按本 skill 的导出说明开始导出，默认导出到工作目录中的 ontology-studio-import.json；如源数据较大且来自 Neo4j，则优先使用脚本方式导出。",
       "assertions": [
         "识别 Review 确认已完成",
-        "明确会读取本地集成的导出模块",
+        "明确会读取本 skill 的导出说明",
         "明确告知导出文件路径",
-        "说明必要时会使用模块脚本导出而不是手工拼大 JSON",
+        "说明必要时会使用脚本导出而不是手工拼大 JSON",
         "给出下一步建议"
       ],
       "files": []

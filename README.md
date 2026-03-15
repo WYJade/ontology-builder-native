@@ -30,9 +30,13 @@
 ```text
 ontology-work/
   state/
+    state.md
   docs/
   outputs/
   cypher/
   neo4j/
 ```
 
+## 导出说明
+
+OntologyStudio 导出场景使用根目录下的 `ontology-studio-export.md`，不再通过独立 `modules` 目录路由。
