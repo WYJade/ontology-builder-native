@@ -8,8 +8,6 @@
 
 以下情况不属于本场景：
 
-- 仅保存 `top-ontology.json`
-- 仅保存 `business-ontology.json`
 - 导出普通快照
 
 ## Pre-check

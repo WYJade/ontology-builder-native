@@ -16,11 +16,11 @@
 - 当前状态：`ontology-work/state/state.md`
 - 顶层本体 JSON：`ontology-work/outputs/top-ontology.json`
 - 业务本体：`ontology-work/outputs/business-ontology.json` 或 neo4j中的数据
-- 顶层本体确认文档：`ontology-work/docs/top-ontology.md`
+- 顶层本体确认页：`ontology-work/docs/top-ontology-review.html`
 
 ## 核心规则
 
-1. 业务本体必须遵守顶层本体定义的类型、关系范畴、关系方向和最小属性约束。
+1. 业务本体必须遵守顶层本体`ontology-work/outputs/top-ontology.json`定义的类型、关系范畴、关系方向和属性约束。不允许发散，不允许私自增加属性等行为。
 2. 业务本体验证时必须重新读取 `ontology-work/outputs/top-ontology.json`，不能只依赖长对话上下文记忆。
 3. 业务本体生成后必须先校验，并确认校验通过后，才能交付用户验收。
 4. 所有正式产物和工作状态都必须回写到当前工作目录。

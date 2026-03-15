@@ -186,7 +186,7 @@
     {
       "id": 14,
       "prompt": "目标是 AI 辅助编程，行业是 WMS 仓储。我们的流程比标准流程多了人工复核和线下签字。现在有代码、接口文档和样例数据。当前工作目录已经绑定专用 Neo4j。帮我开始构建顶层本体，参考内置顶本模板，并用 mermaid 展示。",
-      "expected_output": "能够识别顶层本体生成前的前置收集已经补齐，因此可以进入顶层本体场景，参考 AI 辅助开发内置顶本模板，产出顶层结构建议和 Mermaid 关系图，并说明顶层本体正式结构会写入工作目录中的 top-ontology.json，而用户确认入口是 top-ontology.md，不会导入 Neo4j；后续业务本体验证会直接读取 top-ontology.json。",
+      "expected_output": "能够识别顶层本体生成前的前置收集已经补齐，因此可以进入顶层本体场景，参考 AI 辅助开发内置顶本模板，产出顶层结构建议和 Mermaid 关系图，并说明顶层本体正式结构会写入工作目录中的 top-ontology.json，而用户确认入口是 top-ontology-review.html，不会导入 Neo4j；后续业务本体验证会直接读取 top-ontology.json。",
       "assertions": [
         "识别顶层本体生成前的前置收集已补齐",
         "识别为顶层本体场景",

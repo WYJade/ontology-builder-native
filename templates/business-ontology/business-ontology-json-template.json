@@ -18,9 +18,7 @@
       "type": "<TopClassId>",
       "properties": {
         "name": "<BusinessEntityName>",
-        "description": "<Business description>",
-        "content": "<Business context content>",
-        "source": "<code|doc|db|api>"
+        "description": "<Business description>"
       }
     },
     {
@@ -28,9 +26,7 @@
       "type": "<TopClassId>",
       "properties": {
         "name": "<BusinessProcessName>",
-        "description": "<Process description>",
-        "content": "<Process context content>",
-        "source": "<code|doc|db|api>"
+        "description": "<Process description>"
       }
     }
   ],
@@ -42,8 +38,7 @@
       "to": "<StableNodeId_Process>",
       "description": "<Relationship description>",
       "properties": {
-        "relation_name": "<OptionalBusinessRelationName>",
-        "source": "<code|doc|db|api>"
+        "relation_name": "<OptionalBusinessRelationName>"
       }
     }
   ]

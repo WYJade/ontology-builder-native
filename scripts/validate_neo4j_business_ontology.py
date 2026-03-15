@@ -13,16 +13,10 @@ from typing import Any
 
 from compile_top_constraints import compile_constraints, load_json as load_top_json
 
-NODE_SYSTEM_PROPERTY_KEYS = {"uuid", "id", "node_type", "source"}
-RELATIONSHIP_SYSTEM_PROPERTY_KEYS = {
-    "uuid",
-    "id",
-    "start_id",
-    "end_id",
-    "type",
-    "source",
-    "description",
-}
+# Keep system-field allowance intentionally minimal so business data cannot drift
+# away from the confirmed top ontology schema.
+NODE_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
+RELATIONSHIP_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
 
 
 @dataclass
