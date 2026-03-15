@@ -65,7 +65,7 @@
     },
     {
       "id": "business_object",
-      "name": "Business Object",
+      "name": "BusinessObject",
       "description": "Business semantic subject directly processed by the system.",
       "business_ontology_properties_list": [
         {
@@ -84,7 +84,7 @@
     },
     {
       "id": "business_process",
-      "name": "Business Process",
+      "name": "BusinessProcess",
       "description": "Stable first-level business behavior that drives actions and transitions.",
       "business_ontology_properties_list": [
         {
@@ -103,7 +103,7 @@
     },
     {
       "id": "source_artifact",
-      "name": "Source Artifact",
+      "name": "SourceArtifact",
       "description": "Stable information carrier referenced or produced during processing.",
       "business_ontology_properties_list": [
         {
