@@ -28,13 +28,15 @@
 
 ## Export Method
 
-1. 优先使用当前工作目录中已经确认的顶层本体、业务本体或 Neo4j 结果作为导出输入。
-2. 如果源数据来自 Neo4j 且数据量较大，应优先使用脚本方式导出，而不是手工拼装大 JSON。
-3. 当前默认脚本入口是 `modules/ontology-studio-import/scripts/neo4j_to_studio_import.py`。
-4. 如需确认脚本参数或配置方式，可参考：
-   - `modules/ontology-studio-import/references/neo4j-export-workflow.md`
-   - `modules/ontology-studio-import/references/neo4j-export-config-example.json`
-5. 不要把超大 JSON 正文直接输出到对话中。
+1. `ontology-work/outputs/top-ontology.json` 是导出包中 `ontology.top` 的唯一权威来源。导出时必须直接读取该文件，禁止根据 Neo4j 当前业务图反推、裁剪、重命名或重编码出另一份顶本。
+2. `Neo4j` 结果只用于生成或补齐 `ontology.business`，不能替代正式顶本，也不能自动推导新的顶层元类、顶层关系或顶层属性约束。
+3. 如果源数据来自 Neo4j 且数据量较大，应优先使用脚本方式导出，而不是手工拼装大 JSON；但脚本也必须显式传入当前工作目录的 `top-ontology.json`，并严格遵守其中定义。
+4. 当前默认脚本入口是 `scripts/neo4j_to_studio_import.py`。
+5. 如需确认脚本参数或配置方式，可参考：
+   - `neo4j-export-workflow.md`
+   - `neo4j-export-config-example.json`
+6. 如果 Neo4j 中存在超出正式顶本的标签、关系范畴、方向或属性，导出应直接报错或输出校验结论，不能自动生成一个“兼容新顶本”继续导出。
+7. 不要把超大 JSON 正文直接输出到对话中。
 
 ## Record Updates
 

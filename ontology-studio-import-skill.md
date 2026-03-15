@@ -9,6 +9,11 @@ description: 生成可直接导入 OntologyStudio 的本体 JSON 包。用户只
 
 在 `ontology-builder-native` 工作区内集成使用时，先读取根目录下的 `ontology-studio-export.md`，确认导出场景边界、Review 确认和落盘要求。
 
+在 `ontology-builder-native` 工作区内，`ontology-work/outputs/top-ontology.json` 是导出包中 `ontology.top` 的唯一依据，必须严格遵守。
+- 必须直接读取该文件生成 `ontology.top`
+- 不允许根据 Neo4j 业务图自动推导、裁剪、重命名或重编码顶层本体
+- 如果源图与正式顶本不一致，必须先报出 schema 漂移，而不是继续导出一个漂移后的顶本
+
 注意：OntologyStudio 当前已支持“节点间多边协议”。
 - 顶层边的 `type` 表示关系范畴
 - 业务边的 `type` 也表示关系范畴
@@ -22,9 +27,9 @@ description: 生成可直接导入 OntologyStudio 的本体 JSON 包。用户只
 - `ontology.business`
 - `cq`
 
-必要时先读取 [references/import-package-spec.md](references/import-package-spec.md) 确认格式细节。
+必要时先读取 [import-package-spec.md](import-package-spec.md) 确认格式细节。
 
-如果输入源是 Neo4j 库或 dump，且数据量较大，优先读取 [references/neo4j-export-workflow.md](references/neo4j-export-workflow.md)，并使用 `scripts/neo4j_to_studio_import.py` 生成导入包，而不是手工在对话里拼完整 JSON。
+如果输入源是 Neo4j 库或 dump，且数据量较大，优先读取 [neo4j-export-workflow.md](neo4j-export-workflow.md)，并使用 `scripts/neo4j_to_studio_import.py --top-json ontology-work/outputs/top-ontology.json` 生成导入包，而不是手工在对话里拼完整 JSON。
 
 ## 什么时候使用
 
@@ -56,6 +61,7 @@ description: 生成可直接导入 OntologyStudio 的本体 JSON 包。用户只
 - 先判断是否属于大规模图数据
 - 大规模图数据优先走脚本导出，不要在对话里手写整包 JSON
 - 必要时先生成或调整映射配置，再执行脚本
+- 但脚本必须读取当前工作目录的 `ontology-work/outputs/top-ontology.json` 作为 `ontology.top` 的唯一来源
 
 
 从用户输入中提取这些信息：
@@ -213,19 +219,20 @@ CQ 必须是树结构：
 
 当源数据在 Neo4j 中，且节点或关系较多时：
 - 优先使用 `scripts/neo4j_to_studio_import.py`
+- 必须显式传入 `--top-json ontology-work/outputs/top-ontology.json`
 - 先根据标签、关系类型准备配置文件
 - 先导出 JSON 文件，再把文件路径、统计信息、关键建模假设返回给用户
 - 不要把超大 JSON 正文直接塞进聊天输出
 
 脚本默认支持：
 - 自动扫描节点/关系
-- 自动推导顶层元类与顶层关系
+- 直接复用正式顶本 JSON 生成 `ontology.top`
 - 保留业务边 `relation_name`
 - 自动处理重复业务边键冲突
 
 具体参数和配置字段见：
-- [references/neo4j-export-workflow.md](references/neo4j-export-workflow.md)
-- [references/neo4j-export-config-example.json](references/neo4j-export-config-example.json)
+- [neo4j-export-workflow.md](neo4j-export-workflow.md)
+- [neo4j-export-config-example.json](neo4j-export-config-example.json)
 
 ## 输出要求
 
@@ -309,5 +316,4 @@ CQ 必须是树结构：
 ## 参考
 
 格式与规则参考：
-- [references/import-package-spec.md](references/import-package-spec.md)
-
+- [import-package-spec.md](import-package-spec.md)

@@ -22,7 +22,7 @@ description: >
 2. 业务本体
    - 业务本体是实例层，只能使用顶层本体已经确认的类型、关系和属性定义。
    - 顶层本体未定义的业务属性，不得在业务本体节点或边中自行新增。
-   - `uuid`、`id`、`node_type`、`source` 这类字段也不能默认作为系统字段放行；只有顶层本体或独立数据协议明确声明时，才允许出现在业务本体中。
+   - `uuid`、`id`这类字段不能默认作为系统字段放行；只有顶层本体明确声明时，才允许出现在业务本体中。
    - 它回答的是“当前业务里实际有什么”。
 
 两者关系是：
@@ -200,7 +200,8 @@ description: >
 4. 只有用户明确确认后，才能开始导出。
 5. 默认导出文件路径为 `ontology-work/outputs/ontology-studio-import.json`。
 6. 如果源数据来自 Neo4j 且数据量较大，优先按当前 skill 目录下 `ontology-studio-export.md` 中约定的脚本方式导出。
-7. 导出完成后，立即更新：
+7. 导出包中的 `ontology.top` 必须直接来自 `ontology-work/outputs/top-ontology.json`的数据；Neo4j 只能作为 `ontology.business` 的来源，不能反推新的顶本。
+8. 导出完成后，立即更新：
    - `ontology-work/state/state.md`
 
 

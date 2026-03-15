@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from collections import defaultdict
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ BUSINESS_KIND_TO_TOP_LABEL = {
     "process": "TopProcess",
     "competency": "TopCompetency",
 }
+RESERVED_RELATIONSHIP_KEYS = {"uuid", "type", "description", "start", "end", "relation_name", "version_id"}
 
 
 def normalize_value(value: Any) -> Any:
@@ -67,18 +69,45 @@ class TransformError(Exception):
     pass
 
 
+def load_json(path: str) -> Dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
+
+
+def infer_top_kind(class_id: str, class_name: str, explicit_kind: Optional[str] = None) -> str:
+    if explicit_kind:
+        kind = explicit_kind.strip().lower()
+        if kind in BUSINESS_KIND_TO_NODE_TYPE:
+            return kind
+
+    probe = f"{class_id} {class_name}".replace("-", "_").lower()
+    if any(token in probe for token in ("process", "workflow", "procedure", "flow")):
+        return "process"
+    if any(token in probe for token in ("competency", "ability", "capability", "skill", "rule")):
+        return "competency"
+    return "object"
+
+
 class StudioImportTransformer:
-    def __init__(self, config: Dict[str, Any], version_id: str, ontology_name: str, source_name: str):
+    def __init__(
+        self,
+        config: Dict[str, Any],
+        version_id: str,
+        ontology_name: str,
+        source_name: str,
+        top_schema: Optional[Dict[str, Any]] = None,
+    ):
         self.config = config or {}
         self.version_id = version_id
         self.ontology_name = ontology_name
         self.source_name = source_name
+        self.top_schema = top_schema
         self.name_keys = self.config.get("node_name_keys") or DEFAULT_NAME_KEYS
         self.desc_keys = self.config.get("node_description_keys") or DEFAULT_DESC_KEYS
         self.rel_name_keys = self.config.get("relation_name_keys") or DEFAULT_RELATION_NAME_KEYS
         self.ignore_labels = set(self.config.get("ignore_labels") or []) | DEFAULT_IGNORE_LABELS
         self.label_kind_map = self.config.get("label_kind_map") or {}
         self.label_alias_map = self.config.get("label_alias_map") or {}
+        self.top_class_kind_map = self.config.get("top_class_kind_map") or {}
         self.relationship_type_map = self.config.get("relationship_type_map") or {}
         self.relationship_description_map = self.config.get("relationship_description_map") or {}
         self.default_kind = self.config.get("default_kind", "object")
@@ -88,31 +117,40 @@ class StudioImportTransformer:
 
     def transform(self, nodes: List[SourceNode], relationships: List[SourceRelationship]) -> Dict[str, Any]:
         prepared_nodes: List[Dict[str, Any]] = []
-        top_index: Dict[str, Dict[str, Any]] = {}
+        if self.top_schema:
+            top_index = copy.deepcopy(self.top_schema["top_index"])
+        else:
+            top_index = {}
         observed_custom_keys: Dict[str, set[str]] = defaultdict(set)
         node_lookup: Dict[str, Dict[str, Any]] = {}
 
         for node in nodes:
             primary_label = self._pick_primary_label(node.labels)
-            business_kind = self._resolve_kind(primary_label)
             top_name = self.label_alias_map.get(primary_label, primary_label)
-            top_label = BUSINESS_KIND_TO_TOP_LABEL[business_kind]
-            top_node_type = TOP_LABEL_TO_NODE_TYPE[top_label]
-
-            top_index.setdefault(
-                top_name,
-                {
-                    "labels": [top_label],
-                    "properties": {
-                        "uuid": self._stable_uuid(f"top:{top_name}"),
-                        "name": top_name,
-                        "node_type": top_node_type,
-                        "description": self._top_description(top_name, business_kind),
-                        "custom_properties": [],
-                        "version_id": self.version_id,
+            if self.top_schema:
+                if top_name not in top_index:
+                    raise TransformError(
+                        f"Label '{primary_label}' resolved to top class '{top_name}', which is not declared in top ontology."
+                    )
+                business_kind = self.top_schema["class_kind_by_name"][top_name]
+            else:
+                business_kind = self._resolve_kind(primary_label)
+                top_label = BUSINESS_KIND_TO_TOP_LABEL[business_kind]
+                top_node_type = TOP_LABEL_TO_NODE_TYPE[top_label]
+                top_index.setdefault(
+                    top_name,
+                    {
+                        "labels": [top_label],
+                        "properties": {
+                            "uuid": self._stable_uuid(f"top:{top_name}"),
+                            "name": top_name,
+                            "node_type": top_node_type,
+                            "description": self._top_description(top_name, business_kind),
+                            "custom_properties": [],
+                            "version_id": self.version_id,
+                        },
                     },
-                },
-            )
+                )
 
             business_uuid = self._extract_or_make_uuid(node.properties, node.element_id)
             name = self._pick_name(node.properties, primary_label, node.element_id)
@@ -128,6 +166,12 @@ class StudioImportTransformer:
             for key in list(flattened_props.keys()):
                 if key in RESERVED_NODE_KEYS:
                     continue
+                if self.top_schema:
+                    allowed_keys = self.top_schema["allowed_node_properties"].get(top_name, set())
+                    if key not in allowed_keys:
+                        raise TransformError(
+                            f"Node '{name}' with top class '{top_name}' uses undeclared property '{key}' not allowed by top ontology."
+                        )
                 observed_custom_keys[top_name].add(key)
 
             studio_node = {
@@ -139,14 +183,19 @@ class StudioImportTransformer:
 
         self._dedupe_business_node_names(prepared_nodes, top_index)
 
-        for top_name, keys in observed_custom_keys.items():
-            top_index[top_name]["properties"]["custom_properties"] = [
-                {"attribute": key} for key in sorted(keys)
-            ]
+        if not self.top_schema:
+            for top_name, keys in observed_custom_keys.items():
+                top_index[top_name]["properties"]["custom_properties"] = [
+                    {"attribute": key} for key in sorted(keys)
+                ]
 
-        top_relationships: List[Dict[str, Any]] = []
+        top_relationships: List[Dict[str, Any]] = (
+            copy.deepcopy(self.top_schema["top_relationships"]) if self.top_schema else []
+        )
         business_relationships: List[Dict[str, Any]] = []
-        top_seen: set[Tuple[str, str, str]] = set()
+        top_seen: set[Tuple[str, str, str]] = (
+            set(self.top_schema["allowed_relationships"]) if self.top_schema else set()
+        )
         business_seen: set[Tuple[str, str, str, str]] = set()
         duplicate_counters: Dict[Tuple[str, str, str, str], int] = defaultdict(int)
 
@@ -163,7 +212,11 @@ class StudioImportTransformer:
             relation_name = self._pick_relation_name(rel)
 
             top_key = (start_top, end_top, target_type)
-            if top_key not in top_seen:
+            if self.top_schema and top_key not in top_seen:
+                raise TransformError(
+                    f"Relationship '{start_top}-[{target_type}]->{end_top}' is not declared in top ontology."
+                )
+            if not self.top_schema and top_key not in top_seen:
                 top_seen.add(top_key)
                 top_relationships.append(
                     self._make_relationship(
@@ -372,7 +425,122 @@ class StudioImportTransformer:
 def load_config(path: Optional[str]) -> Dict[str, Any]:
     if not path:
         return {}
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return load_json(path)
+
+
+def load_top_schema(path: str, version_id: str, transformer: StudioImportTransformer) -> Dict[str, Any]:
+    raw = load_json(path)
+
+    if isinstance(raw.get("classes"), list):
+        classes = raw.get("classes") or []
+        relations = raw.get("relations") or []
+        per_type_allowed = raw.get("per_type_allowed_node_properties") or {}
+    elif isinstance(raw.get("classmate"), list):
+        classes = []
+        for item in raw.get("classmate") or []:
+            classes.append(
+                {
+                    "id": item.get("id"),
+                    "name": item.get("name"),
+                    "description": item.get("description", ""),
+                    "kind": item.get("kind") or item.get("class_kind"),
+                    "properties": [
+                        prop.get("property_key")
+                        for prop in (item.get("business_ontology_properties_list") or [])
+                        if isinstance(prop, dict) and isinstance(prop.get("property_key"), str)
+                    ],
+                }
+            )
+        relations = []
+        for item in raw.get("relationships") or []:
+            source = item.get("source")
+            target = item.get("target")
+            for relation_type in item.get("relationtype") or []:
+                relations.append(
+                    {
+                        "source": source,
+                        "target": target,
+                        "type": relation_type,
+                        "description": item.get("description", ""),
+                    }
+                )
+        per_type_allowed = {
+            str(item.get("id")): sorted(set(item.get("properties") or []))
+            for item in classes
+            if isinstance(item, dict) and item.get("id")
+        }
+    else:
+        raise TransformError("Top ontology JSON must contain either 'classes' or legacy 'classmate'.")
+
+    class_name_by_id: Dict[str, str] = {}
+    class_kind_by_name: Dict[str, str] = {}
+    allowed_node_properties: Dict[str, set[str]] = {}
+    top_index: Dict[str, Dict[str, Any]] = {}
+
+    for item in classes:
+        class_id = str(item.get("id") or "").strip()
+        class_name = str(item.get("name") or "").strip()
+        if not class_id or not class_name:
+            raise TransformError("Each top ontology class requires non-empty 'id' and 'name'.")
+        explicit_kind = transformer.top_class_kind_map.get(class_id) or transformer.top_class_kind_map.get(class_name)
+        business_kind = infer_top_kind(class_id, class_name, explicit_kind or item.get("kind"))
+        top_label = BUSINESS_KIND_TO_TOP_LABEL[business_kind]
+        top_node_type = TOP_LABEL_TO_NODE_TYPE[top_label]
+        property_keys = sorted(set(per_type_allowed.get(class_id) or item.get("properties") or []))
+        class_name_by_id[class_id] = class_name
+        class_kind_by_name[class_name] = business_kind
+        allowed_node_properties[class_name] = set(property_keys)
+        top_index[class_name] = {
+            "labels": [top_label],
+            "properties": {
+                "uuid": transformer._stable_uuid(f"top:{class_name}"),
+                "name": class_name,
+                "node_type": top_node_type,
+                "description": str(item.get("description") or transformer._top_description(class_name, business_kind)),
+                "custom_properties": [{"attribute": key} for key in property_keys],
+                "version_id": version_id,
+            },
+        }
+
+    allowed_relationships: set[Tuple[str, str, str]] = set()
+    top_relationships: List[Dict[str, Any]] = []
+    for relation in relations:
+        source_id = str(relation.get("source") or "").strip()
+        target_id = str(relation.get("target") or "").strip()
+        relation_type = str(relation.get("type") or "").strip()
+        if not source_id or not target_id or not relation_type:
+            raise TransformError("Each top ontology relation requires non-empty source, target, and type.")
+        source_name = class_name_by_id.get(source_id, source_id)
+        target_name = class_name_by_id.get(target_id, target_id)
+        if source_name not in top_index or target_name not in top_index:
+            raise TransformError(
+                f"Top ontology relation '{source_id}-[{relation_type}]->{target_id}' references undeclared class."
+            )
+        relation_key = (source_name, target_name, relation_type)
+        if relation_key in allowed_relationships:
+            continue
+        allowed_relationships.add(relation_key)
+        top_relationships.append(
+            transformer._make_relationship(
+                rel_type=relation_type,
+                description=str(relation.get("description") or f"{source_name} {relation_type} {target_name}"),
+                start_uuid=top_index[source_name]["properties"]["uuid"],
+                start_name=source_name,
+                start_labels=[top_index[source_name]["labels"][0]],
+                end_uuid=top_index[target_name]["properties"]["uuid"],
+                end_name=target_name,
+                end_labels=[top_index[target_name]["labels"][0]],
+                relation_name=None,
+            )
+        )
+
+    return {
+        "top_index": top_index,
+        "top_relationships": top_relationships,
+        "allowed_relationships": allowed_relationships,
+        "class_kind_by_name": class_kind_by_name,
+        "allowed_node_properties": allowed_node_properties,
+    }
 
 
 def fetch_graph(uri: str, user: str, password: str, database: str) -> Tuple[List[SourceNode], List[SourceRelationship]]:
@@ -414,6 +582,7 @@ def fetch_graph(uri: str, user: str, password: str, database: str) -> Tuple[List
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Export Neo4j graph to OntologyStudio import JSON")
+    parser.add_argument("--top-json", help="Authoritative top ontology JSON path used to build ontology.top")
     parser.add_argument("--uri", required=True, help="Neo4j bolt URI, e.g. bolt://localhost:7687")
     parser.add_argument("--user", required=True, help="Neo4j username")
     parser.add_argument("--password", required=True, help="Neo4j password")
@@ -430,13 +599,15 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     config = load_config(args.config)
-    nodes, relationships = fetch_graph(args.uri, args.user, args.password, args.database)
     transformer = StudioImportTransformer(
         config=config,
         version_id=args.version_id,
         ontology_name=args.ontology_name,
         source_name=args.source_name,
     )
+    if args.top_json:
+        transformer.top_schema = load_top_schema(args.top_json, args.version_id, transformer)
+    nodes, relationships = fetch_graph(args.uri, args.user, args.password, args.database)
     package = transformer.transform(nodes, relationships)
 
     output_path = Path(args.output)
