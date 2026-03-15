@@ -13,11 +13,6 @@ from typing import Any
 
 from compile_top_constraints import compile_constraints, load_json as load_top_json
 
-# Keep system-field allowance intentionally minimal so business data cannot drift
-# away from the confirmed top ontology schema.
-NODE_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
-RELATIONSHIP_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
-
 
 @dataclass
 class ValidationIssue:
@@ -306,9 +301,7 @@ def collect_node_property_issues(
     issues: list[ValidationIssue] = []
     for label in contract["allowed_labels"]:
         required_keys = contract["per_type_required_node_properties"].get(label, [])
-        allowed_keys = sorted(
-            set(contract["per_type_allowed_node_properties"].get(label, [])) | NODE_SYSTEM_PROPERTY_KEYS
-        )
+        allowed_keys = sorted(set(contract["per_type_allowed_node_properties"].get(label, [])))
         label_ref = sanitize_identifier(label, "label")
         rows = query(
             driver,
@@ -478,7 +471,7 @@ def collect_relationship_property_issues(
         source_label = sanitize_identifier(rule["source_type"], "label")
         target_label = sanitize_identifier(rule["target_type"], "label")
         relation_type = sanitize_identifier(rule["relation_type"], "relation_type")
-        allowed_keys = sorted(set(rule["allowed_properties"]) | RELATIONSHIP_SYSTEM_PROPERTY_KEYS)
+        allowed_keys = sorted(set(rule["allowed_properties"]))
         required_keys = rule["required_properties"]
         rows = query(
             driver,

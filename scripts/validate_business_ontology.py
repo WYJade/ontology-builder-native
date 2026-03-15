@@ -14,11 +14,6 @@ from typing import Any
 
 from compile_top_constraints import compile_constraints, load_json as load_top_json
 
-# Keep system-field allowance intentionally minimal so business data cannot drift
-# away from the confirmed top ontology schema.
-NODE_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
-RELATIONSHIP_SYSTEM_PROPERTY_KEYS = {"uuid", "id"}
-
 
 @dataclass
 class ValidationMessage:
@@ -313,7 +308,7 @@ def validate_business_graph(
                 per_type_allowed_node_properties.get(resolved_type, []),
                 f"per_type_allowed_node_properties.{resolved_type}",
             )
-        ) | NODE_SYSTEM_PROPERTY_KEYS
+        )
         missing_properties = [
             key
             for key in required_node_properties
@@ -391,7 +386,7 @@ def validate_business_graph(
                 relation_rule.get("allowed_properties", []),
                 f"relation_rules.{direction_key}.allowed_properties",
             )
-        ) | RELATIONSHIP_SYSTEM_PROPERTY_KEYS
+        )
         relation_name = extract_relation_name(edge)
         edge_keys[(str(from_id), str(to_id), str(edge_type), relation_name)] += 1
         edge_properties = normalize_properties(edge)

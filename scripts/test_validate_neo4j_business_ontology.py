@@ -181,21 +181,21 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (s:system {uuid:'sys1', name:'WMS', description:'Warehouse system', content:'System boundary'})
-            CREATE (m:module {uuid:'mod1', name:'Inbound Module', description:'Inbound module', content:'Handles inbound'})
-            CREATE (p:business_process {uuid:'bp1', name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
-            CREATE (o:business_object {uuid:'bo1', name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (r:rule {uuid:'r1', name:'Receive Rule', description:'Receiving rule', content:'Must inspect'})
-            CREATE (a:source_artifact {uuid:'sa1', name:'ASN', description:'Advance shipment notice', content:'Inbound document'})
-            CREATE (st:state {uuid:'st1', name:'Received', description:'Received state', content:'Goods received'})
-            CREATE (m)-[:action {uuid:'e1'}]->(p)
-            CREATE (p)-[:action {uuid:'e2'}]->(o)
-            CREATE (p)-[:dependency {uuid:'e3'}]->(r)
-            CREATE (p)-[:action {uuid:'e4'}]->(a)
-            CREATE (o)-[:ownership {uuid:'e5'}]->(st)
-            CREATE (o)-[:mapping {uuid:'e6'}]->(a)
-            CREATE (o)-[:dependency {uuid:'e7'}]->(r)
-            CREATE (o)-[:composition {uuid:'e8', relation_name:'contains item'}]->(:business_object {uuid:'bo2', name:'Inbound Item', description:'Inbound item object', content:'Tracks item lines'});
+            CREATE (s:system {name:'WMS', description:'Warehouse system', content:'System boundary'})
+            CREATE (m:module {name:'Inbound Module', description:'Inbound module', content:'Handles inbound'})
+            CREATE (p:business_process {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
+            CREATE (o:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (r:rule {name:'Receive Rule', description:'Receiving rule', content:'Must inspect'})
+            CREATE (a:source_artifact {name:'ASN', description:'Advance shipment notice', content:'Inbound document'})
+            CREATE (st:state {name:'Received', description:'Received state', content:'Goods received'})
+            CREATE (m)-[:action]->(p)
+            CREATE (p)-[:action]->(o)
+            CREATE (p)-[:dependency]->(r)
+            CREATE (p)-[:action]->(a)
+            CREATE (o)-[:ownership]->(st)
+            CREATE (o)-[:mapping]->(a)
+            CREATE (o)-[:dependency]->(r)
+            CREATE (o)-[:composition {relation_name:'contains item'}]->(:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks item lines'});
             """
         )
         cases.append(run_validator("positive_valid_graph", uri, report_dir))
@@ -203,8 +203,8 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:system {uuid:'sys1', name:'WMS', description:'Warehouse system', content:'System boundary'});
-            CREATE (:rogue_label {uuid:'x1', name:'Bad Node', description:'Bad', content:'Bad'});
+            CREATE (:system {name:'WMS', description:'Warehouse system', content:'System boundary'});
+            CREATE (:rogue_label {name:'Bad Node', description:'Bad', content:'Bad'});
             """
         )
         cases.append(run_validator("invalid_label", uri, report_dir))
@@ -212,7 +212,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:system:module {uuid:'x2', name:'Dual Node', description:'Dual', content:'Dual'});
+            CREATE (:system:module {name:'Dual Node', description:'Dual', content:'Dual'});
             """
         )
         cases.append(run_validator("ambiguous_label", uri, report_dir))
@@ -220,7 +220,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE ({uuid:'x3', name:'No Label', description:'None', content:'None'});
+            CREATE ({name:'No Label', description:'None', content:'None'});
             """
         )
         cases.append(run_validator("missing_label", uri, report_dir))
@@ -228,7 +228,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:business_object {uuid:'bo1', name:'Object A', description:'desc', extra_prop:'boom'});
+            CREATE (:business_object {name:'Object A', description:'desc', extra_prop:'boom'});
             """
         )
         cases.append(run_validator("node_property_violations", uri, report_dir))
@@ -236,10 +236,18 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (p:business_process {uuid:'bp1', name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
-            CREATE (o:business_object {uuid:'bo1', name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (p)-[:invalid_type {uuid:'e1'}]->(o)
-            CREATE (o)-[:action {uuid:'e2'}]->(p);
+            CREATE (:business_object {name:'Object With UUID', description:'desc', content:'ok', uuid:'boom'});
+            """
+        )
+        cases.append(run_validator("node_uuid_not_whitelisted", uri, report_dir))
+
+        reset_db()
+        cypher(
+            """
+            CREATE (p:business_process {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
+            CREATE (o:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (p)-[:invalid_type]->(o)
+            CREATE (o)-[:action]->(p);
             """
         )
         cases.append(run_validator("relationship_type_and_direction", uri, report_dir))
@@ -247,9 +255,9 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (o1:business_object {uuid:'bo1', name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (o2:business_object {uuid:'bo2', name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
-            CREATE (o1)-[:composition {uuid:'e1'}]->(o2);
+            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1)-[:composition]->(o2);
             """
         )
         cases.append(run_validator("missing_relation_property", uri, report_dir))
@@ -257,9 +265,9 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (o1:business_object {uuid:'bo1', name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (o2:business_object {uuid:'bo2', name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
-            CREATE (o1)-[:composition {uuid:'e1', relation_name:'contains', extra_prop:'boom'}]->(o2);
+            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1)-[:composition {relation_name:'contains', extra_prop:'boom'}]->(o2);
             """
         )
         cases.append(run_validator("unexpected_relation_property", uri, report_dir))
@@ -267,7 +275,17 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:TopObject {uuid:'top1', name:'Top Object', description:'schema', content:'schema content'});
+            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1)-[:composition {relation_name:'contains', uuid:'boom'}]->(o2);
+            """
+        )
+        cases.append(run_validator("relationship_uuid_not_whitelisted", uri, report_dir))
+
+        reset_db()
+        cypher(
+            """
+            CREATE (:TopObject {name:'Top Object', description:'schema', content:'schema content'});
             """
         )
         cases.append(run_validator("forbidden_schema_label", uri, report_dir))
@@ -287,6 +305,11 @@ def main() -> int:
                 "unexpected_node_properties",
             ],
         },
+        "node_uuid_not_whitelisted": {
+            "returncode": 1,
+            "status": "fail",
+            "errors": ["unexpected_node_properties"],
+        },
         "relationship_type_and_direction": {
             "returncode": 1,
             "status": "fail",
@@ -301,6 +324,11 @@ def main() -> int:
             "errors": ["missing_required_relationship_properties"],
         },
         "unexpected_relation_property": {
+            "returncode": 1,
+            "status": "fail",
+            "errors": ["unexpected_relationship_properties"],
+        },
+        "relationship_uuid_not_whitelisted": {
             "returncode": 1,
             "status": "fail",
             "errors": ["unexpected_relationship_properties"],
