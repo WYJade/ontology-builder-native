@@ -20,7 +20,10 @@ description: >
    - 当前 skill 自身目录下的 `templates/top-ontology/` 中包含了一些预制的顶层本体模板；这里指的是 skill 目录内资源，不是当前工作区 `ontology-work/` 下的目录。
 
 2. 业务本体
-   - 业务本体是实例层，用来表达具体业务场景中的对象、过程、能力及其关系。
+   - 业务本体是实例层，只能使用顶层本体已经确认的类型、关系和属性定义。
+   - 顶层本体未定义的业务属性，不得在业务本体节点或边中自行新增。
+   - `uuid`、`id` 这类最小技术字段可以作为系统字段存在，但不得承载额外业务语义。
+   - 像 `node_type`、`source` 这类字段，除非顶层本体或独立数据协议明确声明，否则不得写入业务本体。
    - 它回答的是“当前业务里实际有什么”。
 
 两者关系是：
@@ -118,13 +121,16 @@ description: >
 5. 当用户描述清楚自己的诉求和场景后，这个内容记入到工作区目录 `ontology-work/state/state.md`（没有则创建此文档）中。
    - 至少记录：当前目标、使用场景、当前所处阶段、当前推荐的下一步。
    - 如果此时已经基于模板或新需求生成了 `ontology-work/outputs/top-ontology.json` 草案，则要同时在 `ontology-work/state/state.md` 中明确标记：顶层本体当前状态为 `pending_confirmation`。
-   - 还要写明顶层本体的确认入口为 `ontology-work/docs/top-ontology.md`。
+   - 还要写明顶层本体的确认入口为 `ontology-work/docs/top-ontology-review.html`。
    - 同时写明当前下一步是“请用户确认顶层本体草案”，不要在顶层本体待确认时直接进入业务本体阶段。
 
-6. 生成 `ontology-work/docs/top-ontology.md` 并让用户确认顶层本体。
+6. 生成 `ontology-work/docs/top-ontology-review.html` 并让用户确认顶层本体。
+   - 使用当前 skill 目录下的 `scripts/render_top_ontology_review.py`，读取 `ontology-work/outputs/top-ontology.json`，生成内嵌 JSON 的 HTML 确认页。
+   - HTML 页面中应渲染顶层本体说明、类清单、关系范畴和 Mermaid 图。
+   - 生成后直接调用本机浏览器打开 `ontology-work/docs/top-ontology-review.html`，作为用户确认入口。
    - 如果用户确认通过，则将顶层本体状态更新为 `confirmed`，并进入“场景 3：业本构建”。
    - 如果用户提出调整意见，则根据用户诉求继续修改 `ontology-work/outputs/top-ontology.json`。
-   - 每次调整后，都要同步更新 `ontology-work/docs/top-ontology.md`、`ontology-work/state/state.md` 和 `ontology-work/outputs/top-ontology.json`，然后再次进入确认闭环。
+   - 每次调整后，都要同步更新 `ontology-work/docs/top-ontology-review.html`、`ontology-work/state/state.md` 和 `ontology-work/outputs/top-ontology.json`，然后再次进入确认闭环。
 
 
 
@@ -137,7 +143,8 @@ description: >
    - 先检查当前主机是否已具备 Docker 运行环境；如果没有，再执行 Docker 安装。
    - 再检查当前主机是否已有可用的 Neo4j 镜像；如果没有，再拉取 Neo4j 镜像。
    - 准备完成后，启动当前工作目录专用的 Neo4j 容器（一个工作目录对应一个 Neo4j 实例）。
-   - 将 Neo4j 的访问地址、账号和密码写入 `ontology-work/state/state.md`。
+   - 将 Neo4j 的网站地址、bolt_uri、账号和密码写入 `ontology-work/state/state.md`。
+   - 在本机环境允许时，自动打开 Neo4j Browser 对应网页，减少用户手动复制地址的成本。
    - 将 Neo4j 的访问方式明确告知用户，供用户后续查看和确认业务本体。
 
 5. 在原材料和存储方式都准备好后，进入业务本体构建循环。
@@ -148,6 +155,8 @@ description: >
 6. 当前批次的业务本体生成约束如下：
    - 只围绕当前这条业务主线扫描资料并生成业务本体。
    - 抽取出的业务节点、关系和属性，必须严格符合 `ontology-work/outputs/top-ontology.json` 中定义的顶层本体约束。
+   - 不允许为了导入、展示、调试或落库便利，自行给业务节点或业务边追加顶层本体未声明的新业务字段。
+   - 如果确实需要保留技术性字段，必须先明确其用途，并确认它属于最小系统字段而不是业务属性；不能用系统字段白名单替代顶层本体建模。
    - 默认情况下，单次生成不要超过 `20` 个节点；只有当用户明确解除这个限制时，才允许超过 `20` 个节点。
 
 7. 如果用户选择 `json` 模式，则按以下方式处理当前批次：
@@ -166,6 +175,7 @@ description: >
      - 节点属性是否严格符合对应顶本元类允许的属性集合与必填要求
      - 边的类型和方向是否符合顶本关系规定
      - 边的属性是否严格符合对应顶本关系规则
+   - 如果发现业务图中存在顶层本体未声明、但被实现过程自行加上的字段，应先指出这是 schema 漂移，再决定是回到顶层本体补定义，还是从业务图中移除。
    - 校验通过后，再提供用于查看当前这批业务本体的 Cypher 查询语句，让用户去确认。
 
 9. 当前批次的校验与确认闭环如下：
@@ -186,8 +196,7 @@ description: >
 执行要求：
 
 1. 只有当用户明确要求生成 OntologyStudio 可导入包时，才进入该场景。
-2. 普通的 `top-ontology.json`、`business-ontology.json` 保存或快照，不属于该场景。
-3. 开始导出前，必须先向用户确认：
+2. 开始导出前，必须先向用户确认：
    - `请确认所有数据已经Review通过并可以进行导出。`
 4. 只有用户明确确认后，才能开始导出。
 5. 默认导出文件路径为 `ontology-work/outputs/ontology-studio-import.json`。
@@ -203,7 +212,7 @@ description: >
 核心持续维护：
 
 1. `ontology-work/state/state.md`。每轮对话结束后，一定要其中的更新`Confirmed Context`中的 `current_stage`和`next_step`，内容都是自然语言。
-2. `ontology-work/docs/top-ontology.md`
+2. `ontology-work/docs/top-ontology-review.html`
 3. `ontology-work/outputs/top-ontology.json`
 4. `ontology-work/outputs/business-ontology.json`
 

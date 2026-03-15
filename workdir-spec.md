@@ -29,7 +29,7 @@
 
 以下文件属于后续执行产物，只有在对应阶段实际发生时才创建或更新：
 
-- `ontology-work/docs/top-ontology.md`
+- `ontology-work/docs/top-ontology-review.html`
 - `ontology-work/outputs/top-ontology.json`
 - `ontology-work/outputs/business-ontology.json`
 
@@ -56,7 +56,7 @@
 - generation_status: `not_generated` / `generated`
 - confirmation_status: `not_started` / `pending_confirmation` / `confirmed`
 - file_path:
-- confirmation_doc_path: `ontology-work/docs/top-ontology.md`
+- confirmation_doc_path: `ontology-work/docs/top-ontology-review.html`
 
 ## Materials
 - 本节用于记录当前任务相关的原材料信息。
@@ -81,19 +81,19 @@
 
 ```
 
-### 2. `ontology-work/docs/top-ontology.md`
+### 2. `ontology-work/docs/top-ontology-review.html`
 
-用于记录顶层本体的人类可读说明。
+用于保存顶层本体的人类可读 HTML 确认页。
 
 建议包含：
 
 - 顶层本体的设计目标
 - 顶层类清单，设定的业务本体的属性
 - 关系范畴
-- Mermaid 关系图
+- 渲染后的 Mermaid 关系图
 - 当前版本说明
 - 当前确认状态
-- 如果通过 Neo4j 调整过，记录最近一次导回工作目录的摘要
+- 当前内嵌的顶层本体 JSON 摘要或原文
 
 ### 3. `ontology-work/outputs/top-ontology.json`
 
@@ -105,7 +105,7 @@
 
 1. 初次生成草案后就要写入此文件。
 2. 在适用预制模板的场景下，可参考 `templates/top-ontology/ai-dev-top-ontology-template.json` 作为顶层本体 JSON 的结构起点。
-3. 该文件是正式结构化产物，不作为用户确认入口；用户确认顶层本体时应查看 `ontology-work/docs/top-ontology.md`。
+3. 该文件是正式结构化产物；用户确认顶层本体时应查看 `ontology-work/docs/top-ontology-review.html`。
 4. 顶层本体正式产物不导入 Neo4j。
 
 ### 4. `ontology-work/outputs/business-ontology.json`
