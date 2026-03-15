@@ -25,6 +25,7 @@
 3. 业务本体生成后必须先校验，并确认校验通过后，才能交付用户验收。
 4. 所有正式产物和工作状态都必须回写到当前工作目录。
 5. 当前批次未确认前，不要自动推进到下一批。
+6. 当neo4j已经可用，且Playwright也可用时，如果用户想查看业务本体，则默认直接使用playwright给用户生成cypher预览数据。
 
 ```
 
@@ -43,3 +44,9 @@ ontology-work/
 
 回归测试 Neo4j 校验：`python scripts/test_validate_neo4j_business_ontology.py`
 - 该脚本会启动临时 Neo4j 容器，跑一组正例和反例，并输出报告目录。
+
+## Neo4j 预览脚本
+
+- 安装 Playwright 运行时：`python scripts/ensure_playwright_runtime.py`
+- 生成当前批次或用户查看诉求对应的只读 Cypher：`python scripts/generate_neo4j_preview_query.py --top ontology-work/outputs/top-ontology.json --business ontology-work/outputs/business-ontology.json --intent "查看当前插入数据"`
+- 使用 Playwright 打开 Neo4j Browser 并执行查询：`python scripts/preview_neo4j_browser.py --browser-url <browser_url> --bolt-uri <bolt_uri> --username <username> --password <password> --cypher "MATCH (n) RETURN n LIMIT 50"`

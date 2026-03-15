@@ -76,7 +76,10 @@
 - username:
 - password:
 - database:
+- playwright_status: `unknown` / `available` / `declined` / `unavailable`
+- preview_mode: `cypher_only` / `playwright`
 - recommended_query:
+- last_preview_time:
 - environment_note:
 
 ```
