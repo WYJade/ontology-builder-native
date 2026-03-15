@@ -13,7 +13,7 @@ from typing import Any
 
 def load_json(path: Path) -> dict[str, Any]:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError as exc:
         raise SystemExit(f"Top ontology file not found: {path}") from exc
     except json.JSONDecodeError as exc:
@@ -26,7 +26,135 @@ def ensure_list(value: Any, field_name: str) -> list[Any]:
     return value
 
 
+def ensure_object(value: Any, field_name: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise SystemExit(f"Expected '{field_name}' to be an object.")
+    return value
+
+
+def normalize_top_ontology(top_ontology: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(top_ontology.get("classes"), list):
+        return top_ontology
+
+    if not isinstance(top_ontology.get("classmate"), list):
+        raise SystemExit("Expected 'classes' or legacy 'classmate' to be a list.")
+
+    classes = []
+    class_extra_property_schema: dict[str, dict[str, list[str]]] = {}
+    required_node_properties: set[str] = set()
+    per_type_required_node_properties: dict[str, list[str]] = {}
+    per_type_allowed_node_properties: dict[str, list[str]] = {}
+    relation_categories: list[dict[str, str]] = []
+    relation_category_names: set[str] = set()
+    relations: list[dict[str, str]] = []
+    relation_rules: dict[str, dict[str, Any]] = {}
+
+    for item in ensure_list(top_ontology.get("classmate"), "classmate"):
+        class_id = item.get("id")
+        class_name = item.get("name")
+        class_description = item.get("description", "")
+        if not isinstance(class_id, str) or not class_id.strip():
+            raise SystemExit("Each classmate item requires a non-empty string 'id'.")
+        if not isinstance(class_name, str) or not class_name.strip():
+            raise SystemExit(f"Legacy classmate '{class_id}' requires a non-empty string 'name'.")
+        classes.append(
+            {
+                "id": class_id,
+                "name": class_name,
+                "description": class_description,
+            }
+        )
+
+        optional_keys: list[str] = []
+        required_keys: list[str] = []
+        for prop in ensure_list(
+            item.get("business_ontology_properties_list", []),
+            f"classmate.{class_id}.business_ontology_properties_list",
+        ):
+            key = prop.get("property_key")
+            if not isinstance(key, str) or not key.strip():
+                raise SystemExit(
+                    f"classmate.{class_id}.business_ontology_properties_list requires property_key."
+                )
+            required_node_properties.add(key)
+            required_keys.append(key)
+        class_extra_property_schema[class_id] = {"optional_keys": optional_keys}
+        per_type_required_node_properties[class_id] = sorted(set(required_keys))
+        per_type_allowed_node_properties[class_id] = sorted(set(required_keys + optional_keys))
+
+    for relation in ensure_list(top_ontology.get("relationships", []), "relationships"):
+        source = relation.get("source")
+        target = relation.get("target")
+        relation_types = ensure_list(
+            relation.get("relationtype", []),
+            f"relationships.{source}->{target}.relationtype",
+        )
+        if not isinstance(source, str) or not source.strip():
+            raise SystemExit("Each legacy relationship requires a non-empty string 'source'.")
+        if not isinstance(target, str) or not target.strip():
+            raise SystemExit("Each legacy relationship requires a non-empty string 'target'.")
+        for relation_type in relation_types:
+            if not isinstance(relation_type, str) or not relation_type.strip():
+                raise SystemExit(
+                    f"relationships.{source}->{target}.relationtype contains an empty value."
+                )
+            if relation_type not in relation_category_names:
+                relation_category_names.add(relation_type)
+                relation_categories.append(
+                    {"name": relation_type, "description": relation.get("description", "")}
+                )
+            relations.append(
+                {
+                    "source": source,
+                    "target": target,
+                    "type": relation_type,
+                }
+            )
+            required_relation_keys: list[str] = []
+            allowed_relation_keys: list[str] = []
+            for prop in ensure_list(
+                relation.get("business_ontology_relationship_properties_list", []),
+                f"relationships.{source}->{target}.business_ontology_relationship_properties_list",
+            ):
+                key = prop.get("property_key")
+                if not isinstance(key, str) or not key.strip():
+                    raise SystemExit(
+                        "Relationship property definition requires non-empty 'property_key'."
+                    )
+                allowed_relation_keys.append(key)
+                if bool(prop.get("required", False)):
+                    required_relation_keys.append(key)
+            relation_rules[f"{source}|{relation_type}|{target}"] = {
+                "source_type": source,
+                "relation_type": relation_type,
+                "target_type": target,
+                "required_properties": sorted(set(required_relation_keys)),
+                "allowed_properties": sorted(set(allowed_relation_keys)),
+            }
+
+    return {
+        "meta": top_ontology.get("meta", {}),
+        "classes": classes,
+        "relation_categories": relation_categories,
+        "relations": relations,
+        "instance_property_schema": {
+            "required_keys": sorted(required_node_properties),
+        },
+        "common_optional_metadata_keys": ensure_list(
+            top_ontology.get("common_optional_metadata_keys", []),
+            "common_optional_metadata_keys",
+        ),
+        "class_extra_property_schema": class_extra_property_schema,
+        "per_type_required_node_properties": per_type_required_node_properties,
+        "per_type_allowed_node_properties": per_type_allowed_node_properties,
+        "relation_rules": relation_rules,
+        "stability_contract": top_ontology.get("stability_contract", {}),
+        "relation_category_policy": top_ontology.get("relation_category_policy", {}),
+    }
+
+
 def compile_constraints(top_ontology: dict[str, Any], source_path: Path) -> dict[str, Any]:
+    top_ontology = normalize_top_ontology(top_ontology)
     classes = ensure_list(top_ontology.get("classes"), "classes")
     relation_categories = ensure_list(
         top_ontology.get("relation_categories"), "relation_categories"
@@ -86,6 +214,8 @@ def compile_constraints(top_ontology: dict[str, Any], source_path: Path) -> dict
     )
 
     per_type_optional_properties: dict[str, list[str]] = {}
+    per_type_required_properties: dict[str, list[str]] = {}
+    per_type_allowed_properties: dict[str, list[str]] = {}
     class_extra_property_schema = top_ontology.get("class_extra_property_schema", {})
     if class_extra_property_schema and not isinstance(class_extra_property_schema, dict):
         raise SystemExit("Expected 'class_extra_property_schema' to be an object.")
@@ -95,6 +225,49 @@ def compile_constraints(top_ontology: dict[str, Any], source_path: Path) -> dict
             f"class_extra_property_schema.{class_id}.optional_keys",
         )
         per_type_optional_properties[class_id] = sorted(str(item) for item in optional_keys)
+    per_type_required_node_properties = ensure_object(
+        top_ontology.get("per_type_required_node_properties", {}),
+        "per_type_required_node_properties",
+    )
+    for class_id, keys in per_type_required_node_properties.items():
+        per_type_required_properties[class_id] = sorted(
+            str(item)
+            for item in ensure_list(keys, f"per_type_required_node_properties.{class_id}")
+        )
+    per_type_allowed_node_properties = ensure_object(
+        top_ontology.get("per_type_allowed_node_properties", {}),
+        "per_type_allowed_node_properties",
+    )
+    for class_id, keys in per_type_allowed_node_properties.items():
+        per_type_allowed_properties[class_id] = sorted(
+            str(item)
+            for item in ensure_list(keys, f"per_type_allowed_node_properties.{class_id}")
+        )
+    relation_rules = ensure_object(top_ontology.get("relation_rules", {}), "relation_rules")
+    compiled_relation_rules: dict[str, dict[str, Any]] = {}
+    for key, rule in relation_rules.items():
+        if not isinstance(rule, dict):
+            raise SystemExit(f"Expected relation_rules.{key} to be an object.")
+        source_type = rule.get("source_type")
+        relation_type = rule.get("relation_type")
+        target_type = rule.get("target_type")
+        if source_type not in class_ids or target_type not in class_ids:
+            raise SystemExit(f"Relation rule '{key}' references undeclared class ids.")
+        if relation_type not in relation_type_names:
+            raise SystemExit(f"Relation rule '{key}' references undeclared relation type.")
+        compiled_relation_rules[str(key)] = {
+            "source_type": str(source_type),
+            "relation_type": str(relation_type),
+            "target_type": str(target_type),
+            "required_properties": [
+                str(item)
+                for item in ensure_list(rule.get("required_properties", []), f"{key}.required")
+            ],
+            "allowed_properties": [
+                str(item)
+                for item in ensure_list(rule.get("allowed_properties", []), f"{key}.allowed")
+            ],
+        }
 
     stability_contract = top_ontology.get("stability_contract", {})
     relation_category_policy = top_ontology.get("relation_category_policy", {})
@@ -131,6 +304,9 @@ def compile_constraints(top_ontology: dict[str, Any], source_path: Path) -> dict
                 str(item) for item in common_optional_properties
             ],
             "per_type_optional_node_properties": per_type_optional_properties,
+            "per_type_required_node_properties": per_type_required_properties,
+            "per_type_allowed_node_properties": per_type_allowed_properties,
+            "relation_rules": compiled_relation_rules,
             "neo4j_guards": {
                 "top_nodes_allowed": False,
                 "top_to_business_edges_allowed": bool(

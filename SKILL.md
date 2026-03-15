@@ -3,7 +3,7 @@ name: ontology-builder-native
 description: >
   当用户希望在本地工作目录中长期构建本体，或明确提到顶层本体、业务本体、业务场景扫描、导入 Neo4j、用 JSON 持续沉淀本体产物时使用。
   这个 skill 适用于运行在用户本地 codex 或 claudecode 中的建模 Agent，尤其适合“先明确目标，再生成顶层本体，再围绕具体业务流程持续填充业务本体”的工作。
-  当用户提到 AI 辅助开发场景下的本体构建、想加载内置顶本模板、想把顶层本体或业务本体导入本地 Neo4j 查看确认、或想在当前工作目录中持续保存建模状态、工作文档和 Cypher 记录时，也应主动使用这个 skill。
+  当用户提到 AI 辅助开发场景下的本体构建、想加载内置顶本模板、想把业务本体导入本地 Neo4j 查看确认、或想在当前工作目录中持续保存建模状态和工作文档时，也应主动使用这个 skill。
 ---
 
 # 本地本体构建器
@@ -64,6 +64,7 @@ description: >
    - 每轮用户交互都要更新工作笔记；关键确认项一旦确认，按要求写入数据。
    - 每次对话结束时，都要主动给出下一步建议。
 
+
 ## 任务场景总览
 
 ## 场景 1：Onboarding
@@ -84,7 +85,6 @@ description: >
    - `ontology-work/state/`
    - `ontology-work/docs/`
    - `ontology-work/outputs/`
-   - `ontology-work/cypher/`
    - `ontology-work/neo4j/`
 
 不要做的事：
@@ -107,18 +107,24 @@ description: >
    - `产品设计`
    - `其他（描述您的需求）`
 
-3. 如果用户目标属于 AI 辅助开发，则将当前skill目录下（非工作区目录）的 `templates/top-ontology/ai-dev-top-ontology-template.json` 的内容写入到工作区目录下的`ontology-work/outputs/top-ontology.json`中，注意使用模版必须内容完全一致，不允许随意发散，待用户给出意见后才能修改。
+3. 先根据用户目标判断是否命中某个预制模板的适用范围。当前预制模板适用范围如下：
 
-4. 当用户描述清楚自己的诉求和场景后，这个内容记入到工作区目录 `ontology-work/state/state.md`（没有则创建此文档）中。
+| 模板文件 | 适用范围 |
+| --- | --- |
+| `templates/top-ontology/ai-dev-top-ontology-template.json` | 适用于“AI 辅助编程”场景下的顶层本体初始化，不适用于所有场景的通用默认模板 |
+
+4. 如果用户目标命中上表中的某个预制模板，则将对应模板文件的内容原样写入工作区目录 `ontology-work/outputs/top-ontology.json`，不允许预先修改，待用户给出意见后才能调整；如果未命中，则基于用户目标从零开始生成顶层本体草案。
+
+5. 当用户描述清楚自己的诉求和场景后，这个内容记入到工作区目录 `ontology-work/state/state.md`（没有则创建此文档）中。
    - 至少记录：当前目标、使用场景、当前所处阶段、当前推荐的下一步。
    - 如果此时已经基于模板或新需求生成了 `ontology-work/outputs/top-ontology.json` 草案，则要同时在 `ontology-work/state/state.md` 中明确标记：顶层本体当前状态为 `pending_confirmation`。
    - 还要写明顶层本体的确认入口为 `ontology-work/docs/top-ontology.md`。
    - 同时写明当前下一步是“请用户确认顶层本体草案”，不要在顶层本体待确认时直接进入业务本体阶段。
 
-5. 生成 `ontology-work/docs/top-ontology.md` 并让用户确认顶层本体。
+6. 生成 `ontology-work/docs/top-ontology.md` 并让用户确认顶层本体。
    - 如果用户确认通过，则将顶层本体状态更新为 `confirmed`，并进入“场景 3：业本构建”。
    - 如果用户提出调整意见，则根据用户诉求继续修改 `ontology-work/outputs/top-ontology.json`。
-   - 每次调整后，都要同步更新 `ontology-work/docs/top-ontology.md` 与 `ontology-work/state/state.md`，然后再次进入确认闭环。
+   - 每次调整后，都要同步更新 `ontology-work/docs/top-ontology.md`、`ontology-work/state/state.md` 和 `ontology-work/outputs/top-ontology.json`，然后再次进入确认闭环。
 
 
 
@@ -130,24 +136,44 @@ description: >
 4. 如果用户确认使用 `neo4j`，则进入本地 Neo4j 准备流程：
    - 先检查当前主机是否已具备 Docker 运行环境；如果没有，再执行 Docker 安装。
    - 再检查当前主机是否已有可用的 Neo4j 镜像；如果没有，再拉取 Neo4j 镜像。
-   - 准备完成后，启动当前工作目录专用的 Neo4j 容器。
+   - 准备完成后，启动当前工作目录专用的 Neo4j 容器（一个工作目录对应一个 Neo4j 实例）。
    - 将 Neo4j 的访问地址、账号和密码写入 `ontology-work/state/state.md` 与 `ontology-work/neo4j/connection.md`。
    - 将 Neo4j 的访问方式明确告知用户，供用户后续查看和确认业务本体。
 
-5. 在原材料和存储方式都准备好后，开始进入业务本体构建循环。先询问用户希望从哪一条业务主线开始，默认推荐从一条最核心的业务主线开始扫描资料。
-6. 只围绕当前这条业务主线扫描资料并生成业务本体，不要同时展开多个流程。
-7. 默认情况下，单次生成不要超过 `20` 个节点；只有当用户明确解除这个限制时，才允许超过 `20` 个节点。
-8. 当前这一批业务本体生成后，默认导入 Neo4j。
-9. 导入完成后，提供用于确认当前这批业务本体的 Cypher 查询语句，让用户去查看和确认。
-10. 用户确认通过后，才能继续下一批业务本体构建。
-11. 如果用户提出调整意见，则先根据用户诉求调整当前这批业务本体，再重新导入 Neo4j，并再次提供确认用的 Cypher 查询语句。
-12. 在当前这批业务本体未确认前，不要自动继续下一轮生成。
-Neo4j 边界：
+5. 在原材料和存储方式都准备好后，进入业务本体构建循环。
+   - 先询问用户希望从哪一条业务主线开始。
+   - 默认推荐用户先从一条最核心的业务主线开始扫描资料。
+   - 每一轮只处理一条业务主线，不要同时展开多个流程。
 
-1. 一个工作目录对应一个 Neo4j 实例。
-2. Neo4j 只承载业务本体图，不承载顶层本体 schema。
-3. Neo4j 中不得创建顶层类节点、关系范畴字典节点或任何顶层到业务的边。
-4. 如果发现 Neo4j 中已经存在顶层节点或顶层到业务边，把它视为校验失败项。
+6. 当前批次的业务本体生成约束如下：
+   - 只围绕当前这条业务主线扫描资料并生成业务本体。
+   - 抽取出的业务节点、关系和属性，必须严格符合 `ontology-work/outputs/top-ontology.json` 中定义的顶层本体约束。
+   - 默认情况下，单次生成不要超过 `20` 个节点；只有当用户明确解除这个限制时，才允许超过 `20` 个节点。
+
+7. 如果用户选择 `json` 模式，则按以下方式处理当前批次：
+   - 将当前这一批业务本体草案写入 `ontology-work/outputs/business-ontology.json`。
+   - 在交付用户验收前，必须运行以下校验脚本：
+   - `python scripts/validate_business_ontology.py --top ontology-work/outputs/top-ontology.json --business ontology-work/outputs/business-ontology.json --out ontology-work/state/business-ontology-validation.json`
+
+8. 如果用户选择 `neo4j` 模式，则按以下方式处理当前批次：
+   - 不要先把当前这一批业务本体写入 JSON 再导入。
+   - 直接将当前这一批业务本体写入当前工作目录专用的 Neo4j。
+   - 必须运行专门的校验脚本，对 Neo4j 中当前业务图是否符合 `ontology-work/outputs/top-ontology.json` 的顶本规则进行校验。
+   - 校验脚本如下：
+   - `python scripts/validate_neo4j_business_ontology.py --top ontology-work/outputs/top-ontology.json --uri <bolt_uri> --user <username> --password <password> --database <database> --report-json ontology-work/state/neo4j-business-ontology-validation.json --report-md ontology-work/docs/neo4j-business-ontology-validation.md`
+   - 校验重点包括：
+     - 节点 `label` 是否超出顶本规定
+     - 节点属性是否严格符合对应顶本元类允许的属性集合与必填要求
+     - 边的类型和方向是否符合顶本关系规定
+     - 边的属性是否严格符合对应顶本关系规则
+   - 校验通过后，再提供用于查看当前这批业务本体的 Cypher 查询语句，让用户去确认。
+
+9. 当前批次的校验与确认闭环如下：
+   - 如果校验失败，必须阻断交付，先修复当前批次。
+   - 如果用户提出调整意见，则先根据用户诉求调整当前这批业务本体，再重新执行对应模式下的校验和确认闭环。
+   - 用户确认通过后，才能继续下一批业务本体构建。
+   - 在当前这批业务本体未确认前，不要自动继续下一轮生成。
+
 
 ## 场景 4：数据导出
 
@@ -165,101 +191,45 @@ Neo4j 边界：
    - `请确认所有数据已经Review通过并可以进行导出。`
 4. 只有用户明确确认后，才能开始导出。
 5. 默认导出文件路径为 `ontology-work/outputs/ontology-studio-import.json`。
-6. 如果源数据来自 Neo4j 且数据量较大，优先按 `ontology-studio-export.md` 中约定的脚本方式导出。
+6. 如果源数据来自 Neo4j 且数据量较大，优先按当前 skill 目录下 `ontology-studio-export.md` 中约定的脚本方式导出。
 7. 导出完成后，立即更新：
    - `ontology-work/state/state.md`
-   - `ontology-work/state/change-summary.json`
 8. 如果导出依赖 Neo4j 查询或脚本，也同步更新：
    - `ontology-work/neo4j/connection.md`
-   - `ontology-work/cypher/cypher-log.md`
+
 
 ## 通用记录与产物
 
 当前工作目录中的文件组织和更新方式，以 `workdir-spec.md` 为准。
 
-至少持续维护：
+核心持续维护：
 
 1. `ontology-work/state/state.md`
-2. `ontology-work/state/top-ontology-constraints.json`
-3. `ontology-work/state/business-ontology-validation-input.json`
-4. `ontology-work/state/business-ontology-validation.json`
-5. `ontology-work/state/change-summary.json`
-6. `ontology-work/docs/top-ontology.md`
-7. `ontology-work/docs/business-ontology-validation.md`
-8. `ontology-work/neo4j/connection.md`
-9. `ontology-work/cypher/cypher-log.md`
+2. `ontology-work/docs/top-ontology.md`
+3. `ontology-work/outputs/top-ontology.json`
+4. `ontology-work/outputs/business-ontology.json`
 
-正式 / 可选产物：
+按需生成：
 
-1. `ontology-work/outputs/top-ontology.json`
-2. `ontology-work/outputs/business-ontology.json`
-3. `ontology-work/outputs/ontology-studio-import.json`
+1. `ontology-work/state/business-ontology-validation.json`
+   - 仅在 `json` 模式校验业务本体时生成或更新。
+2. `ontology-work/state/neo4j-business-ontology-validation.json`
+   - 仅在 `neo4j` 模式校验业务本体时生成或更新。
+3. `ontology-work/docs/neo4j-business-ontology-validation.md`
+   - 仅在 `neo4j` 模式输出人类可读校验报告时生成或更新。
+4. `ontology-work/neo4j/connection.md`
+   - 仅在使用 Neo4j 进行业务本体确认时生成或更新。
 
-状态文件至少要记录：
+规则边界：
 
-1. `goal_and_usage_scenario`
-2. `Top Ontology.generation_status`
-3. `Top Ontology.confirmation_status`
-4. `Top Ontology.file_path`
-5. `Top Ontology.confirmation_doc_path`
-6. `Materials.materials_list`
-7. `Materials.materials_location`
-8. `Materials.materials_check_status`
-9. `Business Ontology.generation_status`
-10. `Business Ontology.confirmation_status`
-11. `Business Ontology.confirmation_mode`
-12. `Business Ontology.file_path`
-13. `Neo4j.availability_status`
-14. `Neo4j.connection_record_status`
+1. 顶层本体正式产物只保存在 JSON 和 Markdown 文档中，不写入 Neo4j。
+2. Neo4j 只承载业务本体确认所需的业务图。
+3. 不要在业务本体阶段只依赖长上下文记住顶层规则，必须重新读取 `ontology-work/outputs/top-ontology.json`。
+4. 不要在业务本体验证未通过时交付用户验收或写入 Neo4j。
 
 ## 输出要求
 
 每次输出尽量包含：
 
-1. 当前已确认内容
-2. 本轮分析或产出
-3. 更新了哪些工作文件
-4. 当前状态
-5. 下一步建议
-
-如果当前处于 onboarding，还要明确：
-
-1. 当前已经确认了哪些关键信息
-2. 当前仍缺少哪一个关键信息
-3. 该信息是否已经写入状态文件和工作笔记
-
-如果当前处于顶层本体阶段，还要补充：
-
-1. 当前 JSON 文件路径
-2. 当前约束文件路径和最近编译时间
-3. 当前是否等待用户确认
-
-如果当前处于业务本体阶段，还要补充：
-
-1. 当前业务流程 / 业务场景名称
-2. 当前约束文件来源路径
-3. 当前校验是否通过
-4. 当前是否等待用户确认
-
-如果当前处于数据导出阶段，还要补充：
-
-1. 是否已收到 Review 通过确认
-2. 当前导出文件路径
-3. 是否使用脚本导出
-
-## 不要这样做
-
-1. 不要在 onboarding 的同一轮连续追问多个类别。
-2. 不要在用户已经给出某些类别后重复盘问。
-3. 不要把顶层本体写入 Neo4j。
-4. 不要在 Neo4j 中创建顶层到业务本体的边。
-5. 不要在顶层本体未确认时进入业务本体。
-6. 不要在没有原材料时继续执行业务本体生成。
-7. 不要在没有业务流程名称时直接生成业务本体。
-8. 不要把 `relation_name` 误写成节点属性或新的关系类型。
-9. 不要在业务本体阶段只依赖长上下文记住顶层规则，而不重新读取约束文件。
-10. 不要在业务本体验证未通过时交付用户验收。
-11. 不要在当前流程仍待确认时直接切到下一个流程。
-12. 不要只在上下文里记住状态而不落盘。
-13. 不要把普通 JSON 快照导出和 OntologyStudio 导入包导出混为一谈。
-14. 不要在未收到用户 Review 确认前启动 OntologyStudio 导出。
+1. 本轮分析或产出
+2. 下一步建议

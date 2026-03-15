@@ -32,16 +32,18 @@
 
 1. 优先使用当前工作目录中已经确认的顶层本体、业务本体或 Neo4j 结果作为导出输入。
 2. 如果源数据来自 Neo4j 且数据量较大，应优先使用脚本方式导出，而不是手工拼装大 JSON。
-3. 不要把超大 JSON 正文直接输出到对话中。
+3. 当前默认脚本入口是 `modules/ontology-studio-import/scripts/neo4j_to_studio_import.py`。
+4. 如需确认脚本参数或配置方式，可参考：
+   - `modules/ontology-studio-import/references/neo4j-export-workflow.md`
+   - `modules/ontology-studio-import/references/neo4j-export-config-example.json`
+5. 不要把超大 JSON 正文直接输出到对话中。
 
 ## Record Updates
 
 导出完成后，至少更新：
 
 - `ontology-work/state/state.md`
-- `ontology-work/state/change-summary.json`
 
 如果导出依赖 Neo4j 查询或脚本，还要同步更新：
 
 - `ontology-work/neo4j/connection.md`
-- `ontology-work/cypher/cypher-log.md`

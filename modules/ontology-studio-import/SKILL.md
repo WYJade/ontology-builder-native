@@ -7,7 +7,7 @@ description: 生成可直接导入 OntologyStudio 的本体 JSON 包。用户只
 
 用于把用户给出的领域信息整理成 OntologyStudio 当前导入功能可接受的 JSON 包。
 
-在 `ontology-builder-native` 工作区内集成使用时，先读取 [INTEGRATION.md](INTEGRATION.md) 确认触发边界、Review 确认和落盘要求。
+在 `ontology-builder-native` 工作区内集成使用时，先读取根目录下的 `ontology-studio-export.md`，确认导出场景边界、Review 确认和落盘要求。
 
 注意：OntologyStudio 当前已支持“节点间多边协议”。
 - 顶层边的 `type` 表示关系范畴
@@ -310,5 +310,4 @@ CQ 必须是树结构：
 
 格式与规则参考：
 - [references/import-package-spec.md](references/import-package-spec.md)
-
 

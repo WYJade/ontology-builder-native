@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate business ontology data against compiled top ontology constraints."""
+"""Validate business ontology data against top ontology rules."""
 
 from __future__ import annotations
 
@@ -11,6 +11,19 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from compile_top_constraints import compile_constraints, load_json as load_top_json
+
+NODE_SYSTEM_PROPERTY_KEYS = {"uuid", "id", "node_type", "source"}
+RELATIONSHIP_SYSTEM_PROPERTY_KEYS = {
+    "uuid",
+    "id",
+    "start_id",
+    "end_id",
+    "type",
+    "source",
+    "description",
+}
 
 
 @dataclass
@@ -41,6 +54,14 @@ def ensure_list(value: Any, name: str) -> list[Any]:
 
 
 def extract_graph(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if isinstance(payload.get("ontology"), dict):
+        ontology = ensure_object(payload["ontology"], "ontology")
+        business = ensure_object(ontology.get("business", {}), "ontology.business")
+        nodes = business.get("nodes", [])
+        edges = business.get("edges", business.get("relationships", []))
+        return ensure_list(nodes, "ontology.business.nodes"), ensure_list(
+            edges, "ontology.business.edges"
+        )
     if isinstance(payload.get("graph"), dict):
         graph = ensure_object(payload["graph"], "graph")
         nodes = graph.get("nodes", [])
@@ -63,6 +84,52 @@ def normalize_properties(item: dict[str, Any]) -> dict[str, Any]:
             continue
         merged.setdefault(key, value)
     return merged
+
+
+def node_identifier(node: dict[str, Any]) -> str | None:
+    node_id = node.get("id")
+    if isinstance(node_id, str) and node_id.strip():
+        return node_id.strip()
+    properties = node.get("properties", {})
+    if isinstance(properties, dict):
+        for key in ("uuid", "id", "name"):
+            value = properties.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
+
+
+def edge_identifier(edge: dict[str, Any]) -> str:
+    edge_id = edge.get("id")
+    if isinstance(edge_id, str) and edge_id.strip():
+        return edge_id.strip()
+    edge_uuid = edge.get("uuid")
+    if isinstance(edge_uuid, str) and edge_uuid.strip():
+        return edge_uuid.strip()
+    properties = edge.get("properties", {})
+    if isinstance(properties, dict):
+        for key in ("uuid", "id"):
+            value = properties.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return "<missing-edge-id>"
+
+
+def resolve_endpoint_ref(endpoint: Any) -> str | None:
+    if isinstance(endpoint, str) and endpoint.strip():
+        return endpoint.strip()
+    if isinstance(endpoint, dict):
+        properties = endpoint.get("properties", {})
+        if isinstance(properties, dict):
+            for key in ("uuid", "id", "name"):
+                value = properties.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        for key in ("uuid", "id", "name"):
+            value = endpoint.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return None
 
 
 def resolve_node_type(
@@ -180,10 +247,15 @@ def validate_business_graph(
             "allowed_relation_direction_keys",
         )
     )
-    required_node_properties = ensure_list(
-        constraints.get("required_node_properties", []),
-        "required_node_properties",
+    per_type_required_node_properties = ensure_object(
+        constraints.get("per_type_required_node_properties", {}),
+        "per_type_required_node_properties",
     )
+    per_type_allowed_node_properties = ensure_object(
+        constraints.get("per_type_allowed_node_properties", {}),
+        "per_type_allowed_node_properties",
+    )
+    relation_rules = ensure_object(constraints.get("relation_rules", {}), "relation_rules")
     forbidden_markers = set(
         ensure_list(
             constraints.get("neo4j_guards", {}).get("forbidden_node_markers", []),
@@ -196,7 +268,11 @@ def validate_business_graph(
     checks: dict[str, str] = {}
 
     node_index: dict[str, str] = {}
-    duplicate_node_ids = [item for item, count in Counter(node.get("id") for node in nodes).items() if count > 1]
+    duplicate_node_ids = [
+        item
+        for item, count in Counter(node_identifier(node) for node in nodes if node_identifier(node)).items()
+        if count > 1
+    ]
     if duplicate_node_ids:
         for node_id in duplicate_node_ids:
             errors.append(
@@ -211,13 +287,14 @@ def validate_business_graph(
 
     node_type_errors = 0
     node_property_errors = 0
+    unexpected_node_property_errors = 0
     for node in nodes:
-        node_id = node.get("id")
+        node_id = node_identifier(node)
         if not isinstance(node_id, str) or not node_id.strip():
             errors.append(
                 ValidationMessage(
                     "missing_node_id",
-                    "A business node is missing a non-empty string 'id'.",
+                    "A business node is missing a stable identifier (id/uuid/name).",
                 )
             )
             continue
@@ -233,6 +310,16 @@ def validate_business_graph(
             continue
         node_index[node_id] = resolved_type
         properties = normalize_properties(node)
+        required_node_properties = ensure_list(
+            per_type_required_node_properties.get(resolved_type, []),
+            f"per_type_required_node_properties.{resolved_type}",
+        )
+        allowed_node_properties = set(
+            ensure_list(
+                per_type_allowed_node_properties.get(resolved_type, []),
+                f"per_type_allowed_node_properties.{resolved_type}",
+            )
+        ) | NODE_SYSTEM_PROPERTY_KEYS
         missing_properties = [
             key
             for key in required_node_properties
@@ -246,20 +333,32 @@ def validate_business_graph(
                     f"Node '{node_id}' is missing required properties: {', '.join(missing_properties)}",
                 )
             )
+        unexpected_properties = sorted(key for key in properties if key not in allowed_node_properties)
+        if unexpected_properties:
+            unexpected_node_property_errors += 1
+            errors.append(
+                ValidationMessage(
+                    "unexpected_node_properties",
+                    f"Node '{node_id}' contains unexpected properties: {', '.join(unexpected_properties)}",
+                )
+            )
 
     checks["allowed_node_types"] = "pass" if node_type_errors == 0 else "fail"
     checks["required_node_properties"] = "pass" if node_property_errors == 0 else "fail"
+    checks["allowed_node_properties"] = (
+        "pass" if unexpected_node_property_errors == 0 else "fail"
+    )
 
     endpoint_errors = 0
     edge_type_errors = 0
     edge_direction_errors = 0
-    relation_name_warnings = 0
+    edge_property_errors = 0
     edge_keys: Counter[tuple[str, str, str, str]] = Counter()
     for edge in edges:
-        from_id = edge.get("from", edge.get("start"))
-        to_id = edge.get("to", edge.get("end"))
+        from_id = resolve_endpoint_ref(edge.get("from", edge.get("start")))
+        to_id = resolve_endpoint_ref(edge.get("to", edge.get("end")))
         edge_type = edge.get("type")
-        edge_id = edge.get("id", "<missing-edge-id>")
+        edge_id = edge_identifier(edge)
         if from_id not in node_index or to_id not in node_index:
             endpoint_errors += 1
             errors.append(
@@ -287,20 +386,56 @@ def validate_business_graph(
                     f"Edge '{edge_id}' violates top ontology direction: {direction_key}",
                 )
             )
+            continue
+        relation_rule = ensure_object(relation_rules.get(direction_key, {}), f"relation_rules.{direction_key}")
+        required_relation_properties = ensure_list(
+            relation_rule.get("required_properties", []),
+            f"relation_rules.{direction_key}.required_properties",
+        )
+        allowed_relation_properties = set(
+            ensure_list(
+                relation_rule.get("allowed_properties", []),
+                f"relation_rules.{direction_key}.allowed_properties",
+            )
+        ) | RELATIONSHIP_SYSTEM_PROPERTY_KEYS
         relation_name = extract_relation_name(edge)
         edge_keys[(str(from_id), str(to_id), str(edge_type), relation_name)] += 1
-        if not relation_name:
-            relation_name_warnings += 1
-            warnings.append(
+        edge_properties = normalize_properties(edge)
+        missing_relation_properties = [
+            key
+            for key in required_relation_properties
+            if key not in edge_properties or edge_properties.get(key) in (None, "")
+        ]
+        if missing_relation_properties:
+            edge_property_errors += 1
+            errors.append(
                 ValidationMessage(
-                    "missing_relation_name",
-                    f"Edge '{edge_id}' has no relation_name; this is allowed for single-edge cases but not recommended.",
+                    "missing_required_relationship_properties",
+                    "Edge "
+                    f"'{edge_id}' is missing required relationship properties: "
+                    f"{', '.join(missing_relation_properties)}",
+                )
+            )
+        unexpected_relation_properties = sorted(
+            key for key in edge_properties if key not in allowed_relation_properties
+        )
+        if unexpected_relation_properties:
+            edge_property_errors += 1
+            errors.append(
+                ValidationMessage(
+                    "unexpected_relationship_properties",
+                    "Edge "
+                    f"'{edge_id}' contains unexpected relationship properties: "
+                    f"{', '.join(unexpected_relation_properties)}",
                 )
             )
 
     checks["edge_endpoint_integrity"] = "pass" if endpoint_errors == 0 else "fail"
     checks["allowed_relation_types"] = "pass" if edge_type_errors == 0 else "fail"
     checks["allowed_relation_directions"] = "pass" if edge_direction_errors == 0 else "fail"
+    checks["allowed_relationship_properties"] = (
+        "pass" if edge_property_errors == 0 else "fail"
+    )
 
     duplicate_edge_keys = [item for item, count in edge_keys.items() if count > 1]
     if duplicate_edge_keys:
@@ -337,7 +472,7 @@ def validate_business_graph(
         "meta": {
             "validated_at": timestamp,
             "validator_script": str(Path(__file__).resolve().as_posix()),
-            "constraints_path": str(Path(args.constraints).resolve().as_posix()) if False else None,
+            "top_ontology_path": None,
         },
         "source": {
             "business_path": str(source_path.as_posix()),
@@ -408,10 +543,15 @@ def write_markdown(path: Path, payload: dict[str, Any]) -> None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Validate business ontology JSON against compiled top ontology constraints."
+        description="Validate business ontology JSON against top ontology rules."
     )
-    parser.add_argument("--constraints", required=True, help="Compiled constraints JSON path.")
+    parser.add_argument("--top", required=True, help="Top ontology JSON path.")
     parser.add_argument("--business", required=True, help="Business ontology snapshot JSON path.")
+    parser.add_argument(
+        "--out",
+        dest="report_json_compat",
+        help="Compatibility alias for --report-json.",
+    )
     parser.add_argument("--report-json", help="Write machine-readable report JSON to this path.")
     parser.add_argument("--report-md", help="Write markdown report to this path.")
     parser.add_argument("--process-name", help="Optional business process name for reports.")
@@ -420,10 +560,11 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     namespace = parse_args()
-    constraints_path = Path(namespace.constraints).resolve()
+    top_path = Path(namespace.top).resolve()
     business_path = Path(namespace.business).resolve()
 
-    constraints_payload = load_json(constraints_path)
+    top_payload = load_top_json(top_path)
+    constraints_payload = compile_constraints(top_payload, top_path)
     business_payload = load_json(business_path)
     report = validate_business_graph(
         constraints_payload,
@@ -431,10 +572,11 @@ def main() -> int:
         business_path,
         namespace.process_name,
     )
-    report["meta"]["constraints_path"] = str(constraints_path.as_posix())
+    report["meta"]["top_ontology_path"] = str(top_path.as_posix())
 
-    if namespace.report_json:
-        write_json(Path(namespace.report_json).resolve(), report)
+    report_json_path = namespace.report_json or namespace.report_json_compat
+    if report_json_path:
+        write_json(Path(report_json_path).resolve(), report)
     if namespace.report_md:
         write_markdown(Path(namespace.report_md).resolve(), report)
 
