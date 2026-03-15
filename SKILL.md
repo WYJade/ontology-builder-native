@@ -85,10 +85,10 @@ description: >
    - `ontology-work/state/`
    - `ontology-work/docs/`
    - `ontology-work/outputs/`
-   - `ontology-work/neo4j/`
 
 不要做的事：
 1. 不要把“介绍主流程”和“开始初始化”混成一个动作。
+2. 这里只是和用户对话答疑的阶段，不需要问用户的本体目标等。
 
 ## 场景 2：顶本设计
 
@@ -105,7 +105,7 @@ description: >
 2. 询问用户建设本体是希望解决什么问题，或者是在什么场景下使用，给出以下三个选项。
    - `AI 辅助编程`
    - `产品设计`
-   - `其他（描述您的需求）`
+   - `其它（描述您的需求）`
 
 3. 先根据用户目标判断是否命中某个预制模板的适用范围。当前预制模板适用范围如下：
 
@@ -137,7 +137,7 @@ description: >
    - 先检查当前主机是否已具备 Docker 运行环境；如果没有，再执行 Docker 安装。
    - 再检查当前主机是否已有可用的 Neo4j 镜像；如果没有，再拉取 Neo4j 镜像。
    - 准备完成后，启动当前工作目录专用的 Neo4j 容器（一个工作目录对应一个 Neo4j 实例）。
-   - 将 Neo4j 的访问地址、账号和密码写入 `ontology-work/state/state.md` 与 `ontology-work/neo4j/connection.md`。
+   - 将 Neo4j 的访问地址、账号和密码写入 `ontology-work/state/state.md`。
    - 将 Neo4j 的访问方式明确告知用户，供用户后续查看和确认业务本体。
 
 5. 在原材料和存储方式都准备好后，进入业务本体构建循环。
@@ -152,15 +152,15 @@ description: >
 
 7. 如果用户选择 `json` 模式，则按以下方式处理当前批次：
    - 将当前这一批业务本体草案写入 `ontology-work/outputs/business-ontology.json`。
-   - 在交付用户验收前，必须运行以下校验脚本：
-   - `python scripts/validate_business_ontology.py --top ontology-work/outputs/top-ontology.json --business ontology-work/outputs/business-ontology.json --out ontology-work/state/business-ontology-validation.json`
+   - 在交付用户验收前，必须运行当前 skill 目录下的以下校验脚本，不要在工作区中临时创建替代脚本：
+   - `python <skill_dir>/scripts/validate_business_ontology.py --top ontology-work/outputs/top-ontology.json --business ontology-work/outputs/business-ontology.json --out ontology-work/state/business-ontology-validation.json`
 
 8. 如果用户选择 `neo4j` 模式，则按以下方式处理当前批次：
    - 不要先把当前这一批业务本体写入 JSON 再导入。
    - 直接将当前这一批业务本体写入当前工作目录专用的 Neo4j。
-   - 必须运行专门的校验脚本，对 Neo4j 中当前业务图是否符合 `ontology-work/outputs/top-ontology.json` 的顶本规则进行校验。
+   - 必须运行当前 skill 目录下的专门校验脚本，对 Neo4j 中当前业务图是否符合 `ontology-work/outputs/top-ontology.json` 的顶本规则进行校验，不要在工作区中临时创建替代脚本。
    - 校验脚本如下：
-   - `python scripts/validate_neo4j_business_ontology.py --top ontology-work/outputs/top-ontology.json --uri <bolt_uri> --user <username> --password <password> --database <database> --report-json ontology-work/state/neo4j-business-ontology-validation.json --report-md ontology-work/docs/neo4j-business-ontology-validation.md`
+   - `python <skill_dir>/scripts/validate_neo4j_business_ontology.py --top ontology-work/outputs/top-ontology.json --uri <bolt_uri> --user <username> --password <password> --database <database> --report-json ontology-work/state/neo4j-business-ontology-validation.json --report-md ontology-work/docs/neo4j-business-ontology-validation.md`
    - 校验重点包括：
      - 节点 `label` 是否超出顶本规定
      - 节点属性是否严格符合对应顶本元类允许的属性集合与必填要求
@@ -194,8 +194,6 @@ description: >
 6. 如果源数据来自 Neo4j 且数据量较大，优先按当前 skill 目录下 `ontology-studio-export.md` 中约定的脚本方式导出。
 7. 导出完成后，立即更新：
    - `ontology-work/state/state.md`
-8. 如果导出依赖 Neo4j 查询或脚本，也同步更新：
-   - `ontology-work/neo4j/connection.md`
 
 
 ## 通用记录与产物
@@ -204,7 +202,7 @@ description: >
 
 核心持续维护：
 
-1. `ontology-work/state/state.md`
+1. `ontology-work/state/state.md`。每轮对话结束后，一定要其中的更新`Confirmed Context`中的 `current_stage`和`next_step`，内容都是自然语言。
 2. `ontology-work/docs/top-ontology.md`
 3. `ontology-work/outputs/top-ontology.json`
 4. `ontology-work/outputs/business-ontology.json`
@@ -217,8 +215,6 @@ description: >
    - 仅在 `neo4j` 模式校验业务本体时生成或更新。
 3. `ontology-work/docs/neo4j-business-ontology-validation.md`
    - 仅在 `neo4j` 模式输出人类可读校验报告时生成或更新。
-4. `ontology-work/neo4j/connection.md`
-   - 仅在使用 Neo4j 进行业务本体确认时生成或更新。
 
 规则边界：
 

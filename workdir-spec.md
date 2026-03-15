@@ -23,7 +23,6 @@
     state.md
   docs/
   outputs/
-  neo4j/
 ```
 
 初始化时先创建以上骨架。
@@ -33,7 +32,6 @@
 - `ontology-work/docs/top-ontology.md`
 - `ontology-work/outputs/top-ontology.json`
 - `ontology-work/outputs/business-ontology.json`
-- `ontology-work/neo4j/connection.md`
 
 ---
 
@@ -42,12 +40,11 @@
 ### 1. `ontology-work/state/state.md`
 
 用于记录当前最关键的工作状态。
-
+**每轮对话结束后，一定要更新`Confirmed Context`中的 `current_stage`和`next_step`**，内容都是自然语言。
 采用 Markdown 格式维护，推荐直接使用下面模板并持续覆盖更新：
 
 ```md
 # State
-
 
 ## Confirmed Context
 - goal_and_usage_scenario:
@@ -74,15 +71,15 @@
 
 ## Neo4j
 - availability_status: `unknown` / `available` / `unavailable`
-- connection_record_status: `not_recorded` / `recorded`
+- browser_url:
+- bolt_uri:
+- username:
+- password:
+- database:
+- recommended_query:
+- environment_note:
 
 ```
-
-
-关键要求：
-
-1. 用户每次确认一个关键输入项后，就立即覆盖更新这个文件，不要等到整轮对话结束。
-2. 顶层本体或业务本体进入待确认、导入 Neo4j、导回工作目录、完成确认时，都要立即更新这个文件。
 
 ### 2. `ontology-work/docs/top-ontology.md`
 
@@ -123,28 +120,6 @@
 4. 如果用户本地没有可用 Neo4j，则它仍然作为业务本体的主要确认和交付文件。
 5. 生成业务本体前，必须已经明确当前业务流程 / 业务场景。
 6. 如果用户在 Neo4j 中完成了业务本体调整，必须把调整后的结果重新导出并覆盖这个文件。
-
-### 5. `ontology-work/neo4j/connection.md`
-
-用于记录 Neo4j 相关信息。
-
-建议包括：
-
-- 访问地址
-- 用户名
-- 密码
-- 当前推荐的确认查询
-- 当前容器或本地环境说明
-- 当前导入对象是哪个业务流程的业务本体
-- 最近一次导入 / 导出时间或轮次
-
-## 每轮对话的最低更新要求
-
-每轮对话结束后，不要求保留完整聊天记录，但至少要更新以下内容：
-
-1. `ontology-work/state/state.md`
-
-其中，`state/state.md` 记录当前最新状态。
 
 ---
 
