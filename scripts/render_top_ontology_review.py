@@ -42,18 +42,22 @@ def normalize_relationships(payload: dict[str, Any]) -> list[dict[str, Any]]:
 def build_mermaid(payload: dict[str, Any]) -> str:
     classes = normalize_classes(payload)
     relationships = normalize_relationships(payload)
-    class_name_map = {
-        str(item.get("id", "")).strip(): str(item.get("name", item.get("id", ""))).strip()
-        for item in classes
-        if str(item.get("id", "")).strip()
-    }
+    class_name_map = {}
+    mermaid_ids: dict[str, str] = {}
+    for index, item in enumerate(classes, start=1):
+        class_name = str(item.get("name", item.get("id", ""))).strip()
+        class_id = str(item.get("id", "")).strip()
+        if not class_name:
+            continue
+        mermaid_id = f"cls_{index}"
+        mermaid_ids[class_name] = mermaid_id
+        class_name_map[class_name] = class_name
+        if class_id and class_id != class_name:
+            class_name_map[class_id] = class_name
 
     lines = ["graph LR"]
-    for item in classes:
-        class_id = str(item.get("id", "")).strip()
-        class_name = str(item.get("name", class_id)).strip()
-        if class_id:
-            lines.append(f'    {class_id}["{class_name}"]')
+    for class_name, mermaid_id in mermaid_ids.items():
+        lines.append(f'    {mermaid_id}["{class_name}"]')
 
     if not relationships:
         lines.append("    empty[\"No relationships defined\"]")
@@ -70,11 +74,17 @@ def build_mermaid(payload: dict[str, Any]) -> str:
         else:
             label = str(rel.get("type", "")).strip()
         label = label or "related_to"
-        if source not in class_name_map:
-            lines.append(f'    {source}["{source}"]')
-        if target not in class_name_map:
-            lines.append(f'    {target}["{target}"]')
-        lines.append(f"    {source} -->|{label}| {target}")
+        source_name = class_name_map.get(source, source)
+        target_name = class_name_map.get(target, target)
+        if source_name not in mermaid_ids:
+            mermaid_ids[source_name] = f"cls_extra_{len(mermaid_ids) + 1}"
+            lines.append(f'    {mermaid_ids[source_name]}["{source_name}"]')
+        if target_name not in mermaid_ids:
+            mermaid_ids[target_name] = f"cls_extra_{len(mermaid_ids) + 1}"
+            lines.append(f'    {mermaid_ids[target_name]}["{target_name}"]')
+        lines.append(
+            f"    {mermaid_ids[source_name]} -->|{label}| {mermaid_ids[target_name]}"
+        )
 
     return "\n".join(lines)
 
@@ -82,8 +92,8 @@ def build_mermaid(payload: dict[str, Any]) -> str:
 def render_class_cards(payload: dict[str, Any]) -> str:
     cards: list[str] = []
     for item in normalize_classes(payload):
-        class_id = escape(str(item.get("id", "")).strip())
-        class_name = escape(str(item.get("name", class_id)).strip())
+        raw_class_id = str(item.get("id", "")).strip()
+        class_name = escape(str(item.get("name", raw_class_id)).strip())
         description = escape(str(item.get("description", "")).strip())
         props = item.get("business_ontology_properties_list", [])
         prop_items = []
@@ -102,7 +112,7 @@ def render_class_cards(payload: dict[str, Any]) -> str:
             <article class="card">
               <div class="card-head">
                 <h3>{class_name}</h3>
-                <code>{class_id}</code>
+                <code>{escape(raw_class_id) if raw_class_id else 'name_only'}</code>
               </div>
               <p>{description}</p>
               <div class="subsection">

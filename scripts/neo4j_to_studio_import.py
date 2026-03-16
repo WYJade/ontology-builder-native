@@ -73,13 +73,13 @@ def load_json(path: str) -> Dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
-def infer_top_kind(class_id: str, class_name: str, explicit_kind: Optional[str] = None) -> str:
+def infer_top_kind(class_name: str, explicit_kind: Optional[str] = None) -> str:
     if explicit_kind:
         kind = explicit_kind.strip().lower()
         if kind in BUSINESS_KIND_TO_NODE_TYPE:
             return kind
 
-    probe = f"{class_id} {class_name}".replace("-", "_").lower()
+    probe = f"{class_name}".replace("-", "_").lower()
     if any(token in probe for token in ("process", "workflow", "procedure", "flow")):
         return "process"
     if any(token in probe for token in ("competency", "ability", "capability", "skill", "rule")):
@@ -438,10 +438,10 @@ def load_top_schema(path: str, version_id: str, transformer: StudioImportTransfo
     elif isinstance(raw.get("classmate"), list):
         classes = []
         for item in raw.get("classmate") or []:
+            class_name = item.get("name")
             classes.append(
                 {
-                    "id": item.get("id"),
-                    "name": item.get("name"),
+                    "name": class_name,
                     "description": item.get("description", ""),
                     "kind": item.get("kind") or item.get("class_kind"),
                     "properties": [
@@ -452,9 +452,17 @@ def load_top_schema(path: str, version_id: str, transformer: StudioImportTransfo
                 }
             )
         relations = []
+        class_name_by_alias = {}
+        for item in raw.get("classmate") or []:
+            class_name = str(item.get("name") or "").strip()
+            class_id = str(item.get("id") or "").strip()
+            if class_name:
+                class_name_by_alias[class_name] = class_name
+            if class_id:
+                class_name_by_alias[class_id] = class_name
         for item in raw.get("relationships") or []:
-            source = item.get("source")
-            target = item.get("target")
+            source = class_name_by_alias.get(str(item.get("source") or "").strip(), item.get("source"))
+            target = class_name_by_alias.get(str(item.get("target") or "").strip(), item.get("target"))
             for relation_type in item.get("relationtype") or []:
                 relations.append(
                     {
@@ -465,29 +473,26 @@ def load_top_schema(path: str, version_id: str, transformer: StudioImportTransfo
                     }
                 )
         per_type_allowed = {
-            str(item.get("id")): sorted(set(item.get("properties") or []))
+            str(item.get("name")): sorted(set(item.get("properties") or []))
             for item in classes
-            if isinstance(item, dict) and item.get("id")
+            if isinstance(item, dict) and item.get("name")
         }
     else:
         raise TransformError("Top ontology JSON must contain either 'classes' or legacy 'classmate'.")
 
-    class_name_by_id: Dict[str, str] = {}
     class_kind_by_name: Dict[str, str] = {}
     allowed_node_properties: Dict[str, set[str]] = {}
     top_index: Dict[str, Dict[str, Any]] = {}
 
     for item in classes:
-        class_id = str(item.get("id") or "").strip()
         class_name = str(item.get("name") or "").strip()
-        if not class_id or not class_name:
-            raise TransformError("Each top ontology class requires non-empty 'id' and 'name'.")
-        explicit_kind = transformer.top_class_kind_map.get(class_id) or transformer.top_class_kind_map.get(class_name)
-        business_kind = infer_top_kind(class_id, class_name, explicit_kind or item.get("kind"))
+        if not class_name:
+            raise TransformError("Each top ontology class requires a non-empty 'name'.")
+        explicit_kind = transformer.top_class_kind_map.get(class_name)
+        business_kind = infer_top_kind(class_name, explicit_kind or item.get("kind"))
         top_label = BUSINESS_KIND_TO_TOP_LABEL[business_kind]
         top_node_type = TOP_LABEL_TO_NODE_TYPE[top_label]
-        property_keys = sorted(set(per_type_allowed.get(class_id) or item.get("properties") or []))
-        class_name_by_id[class_id] = class_name
+        property_keys = sorted(set(per_type_allowed.get(class_name) or item.get("properties") or []))
         class_kind_by_name[class_name] = business_kind
         allowed_node_properties[class_name] = set(property_keys)
         top_index[class_name] = {
@@ -510,11 +515,11 @@ def load_top_schema(path: str, version_id: str, transformer: StudioImportTransfo
         relation_type = str(relation.get("type") or "").strip()
         if not source_id or not target_id or not relation_type:
             raise TransformError("Each top ontology relation requires non-empty source, target, and type.")
-        source_name = class_name_by_id.get(source_id, source_id)
-        target_name = class_name_by_id.get(target_id, target_id)
+        source_name = source_id
+        target_name = target_id
         if source_name not in top_index or target_name not in top_index:
             raise TransformError(
-                f"Top ontology relation '{source_id}-[{relation_type}]->{target_id}' references undeclared class."
+                f"Top ontology relation '{source_name}-[{relation_type}]->{target_name}' references undeclared class."
             )
         relation_key = (source_name, target_name, relation_type)
         if relation_key in allowed_relationships:

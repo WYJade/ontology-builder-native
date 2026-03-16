@@ -5,7 +5,7 @@
     "status": "template",
     "description": "Reference JSON structure for business ontology generation.",
     "notes": [
-      "Business node type must come from top ontology classes[].id.",
+      "Business node type must come from top ontology classes[].name.",
       "Edge type must reuse one relation category from top ontology relation_categories[].name.",
       "relation_name is optional and must be stored in edges[].properties.relation_name.",
       "Top ontology nodes are not part of the business ontology JSON.",
@@ -15,7 +15,7 @@
   "nodes": [
     {
       "id": "<StableNodeId_Entity>",
-      "type": "<TopClassId>",
+      "type": "<TopClassName>",
       "properties": {
         "name": "<BusinessEntityName>",
         "description": "<Business description>"
@@ -23,7 +23,7 @@
     },
     {
       "id": "<StableNodeId_Process>",
-      "type": "<TopClassId>",
+      "type": "<TopClassName>",
       "properties": {
         "name": "<BusinessProcessName>",
         "description": "<Process description>"

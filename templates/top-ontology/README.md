@@ -17,9 +17,9 @@
 
 ## 节点抽取规范（classmate）
 
-`classmate[].id` 定义了业务本体可用的元类类型边界。
+`classmate[].name` 既是元类展示名称，也是顶层本体中的唯一标识。
 
-`classmate[].name` 作为元类展示名称，必须使用无空格命名，不允许出现空格。
+`classmate[].name` 必须使用无空格命名，不允许出现空格。
 
 每个元类下的 `business_ontology_properties_list` 用于约束抽取属性。
 属性定义项使用统一结构：`property_key + note`。
@@ -62,7 +62,7 @@
 
 输出业务本体前，至少检查：
 
-1. 节点类型是否都在 `classmate[].id` 内
+1. 节点类型是否都在 `classmate[].name` 内
 2. 节点属性是否覆盖该元类当前模板定义的属性项（`name/description/content`），并满足各属性 `note` 中描述的约束
 3. 边的 `source -> target` 是否在 `relationships` 中有定义
 4. 边的关系范畴是否在对应 `relationtype` 列表中

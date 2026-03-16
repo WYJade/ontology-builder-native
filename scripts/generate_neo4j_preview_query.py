@@ -68,13 +68,15 @@ def collect_batch_context(business_payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def match_types(intent: str, class_index: dict[str, dict[str, str]]) -> list[str]:
+def match_types(intent: str, class_index: dict[str, dict[str, Any]]) -> list[str]:
     normalized_intent = normalize_text(intent)
     matched: list[str] = []
-    for class_id, meta in class_index.items():
-        candidates = {normalize_text(class_id), normalize_text(meta["name"])}
+    for class_name, meta in class_index.items():
+        candidates = {normalize_text(class_name)}
+        for alias in meta.get("aliases", []):
+            candidates.add(normalize_text(str(alias)))
         if any(candidate and candidate in normalized_intent for candidate in candidates):
-            matched.append(class_id)
+            matched.append(class_name)
     return sorted(dict.fromkeys(matched))
 
 
@@ -123,7 +125,7 @@ def build_query(
             "LIMIT $limit"
         )
         params = {"labels": matched_types, "limit": limit}
-        reasoning = "Matched the user's request against known top ontology class ids or display names."
+        reasoning = "Matched the user's request against known top ontology class names or aliases."
         return {
             "title": title,
             "cypher": cypher,
@@ -176,10 +178,14 @@ def main() -> None:
     top_payload = load_top_json(Path(args.top))
     constraints_payload = compile_constraints(top_payload, Path(args.top))
     constraints = constraints_payload.get("constraints", {})
-    class_names_by_id = constraints.get("top_class_names_by_id", {})
+    class_name_aliases = constraints.get("class_name_aliases", {})
     class_index = {
-        str(class_id): {"name": str(class_name), "description": ""}
-        for class_id, class_name in class_names_by_id.items()
+        str(class_name): {
+            "name": str(class_name),
+            "description": "",
+            "aliases": list(class_name_aliases.get(class_name, [])),
+        }
+        for class_name in constraints.get("top_class_names", constraints.get("allowed_node_types", []))
     }
 
     business_payload: dict[str, Any] = {}

@@ -181,13 +181,13 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (s:system {name:'WMS', description:'Warehouse system', content:'System boundary'})
-            CREATE (m:module {name:'Inbound Module', description:'Inbound module', content:'Handles inbound'})
-            CREATE (p:business_process {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
-            CREATE (o:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (r:rule {name:'Receive Rule', description:'Receiving rule', content:'Must inspect'})
-            CREATE (a:source_artifact {name:'ASN', description:'Advance shipment notice', content:'Inbound document'})
-            CREATE (st:state {name:'Received', description:'Received state', content:'Goods received'})
+            CREATE (s:System {name:'WMS', description:'Warehouse system', content:'System boundary'})
+            CREATE (m:Module {name:'Inbound Module', description:'Inbound module', content:'Handles inbound'})
+            CREATE (p:BusinessProcess {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
+            CREATE (o:BusinessObject {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (r:Rule {name:'Receive Rule', description:'Receiving rule', content:'Must inspect'})
+            CREATE (a:SourceArtifact {name:'ASN', description:'Advance shipment notice', content:'Inbound document'})
+            CREATE (st:State {name:'Received', description:'Received state', content:'Goods received'})
             CREATE (m)-[:action]->(p)
             CREATE (p)-[:action]->(o)
             CREATE (p)-[:dependency]->(r)
@@ -195,7 +195,7 @@ def main() -> int:
             CREATE (o)-[:ownership]->(st)
             CREATE (o)-[:mapping]->(a)
             CREATE (o)-[:dependency]->(r)
-            CREATE (o)-[:composition {relation_name:'contains item'}]->(:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks item lines'});
+            CREATE (o)-[:composition {relation_name:'contains item'}]->(:BusinessObject {name:'Inbound Item', description:'Inbound item object', content:'Tracks item lines'});
             """
         )
         cases.append(run_validator("positive_valid_graph", uri, report_dir))
@@ -203,7 +203,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:system {name:'WMS', description:'Warehouse system', content:'System boundary'});
+            CREATE (:System {name:'WMS', description:'Warehouse system', content:'System boundary'});
             CREATE (:rogue_label {name:'Bad Node', description:'Bad', content:'Bad'});
             """
         )
@@ -212,7 +212,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:system:module {name:'Dual Node', description:'Dual', content:'Dual'});
+            CREATE (:System:Module {name:'Dual Node', description:'Dual', content:'Dual'});
             """
         )
         cases.append(run_validator("ambiguous_label", uri, report_dir))
@@ -228,7 +228,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:business_object {name:'Object A', description:'desc', extra_prop:'boom'});
+            CREATE (:BusinessObject {name:'Object A', description:'desc', extra_prop:'boom'});
             """
         )
         cases.append(run_validator("node_property_violations", uri, report_dir))
@@ -236,7 +236,7 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (:business_object {name:'Object With UUID', description:'desc', content:'ok', uuid:'boom'});
+            CREATE (:BusinessObject {name:'Object With UUID', description:'desc', content:'ok', uuid:'boom'});
             """
         )
         cases.append(run_validator("node_uuid_not_whitelisted", uri, report_dir))
@@ -244,8 +244,8 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (p:business_process {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
-            CREATE (o:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (p:BusinessProcess {name:'Receive Goods', description:'Inbound receiving', content:'Receive and inspect goods'})
+            CREATE (o:BusinessObject {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
             CREATE (p)-[:invalid_type]->(o)
             CREATE (o)-[:action]->(p);
             """
@@ -255,8 +255,8 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1:BusinessObject {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:BusinessObject {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
             CREATE (o1)-[:composition]->(o2);
             """
         )
@@ -265,8 +265,8 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1:BusinessObject {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:BusinessObject {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
             CREATE (o1)-[:composition {relation_name:'contains', extra_prop:'boom'}]->(o2);
             """
         )
@@ -275,8 +275,8 @@ def main() -> int:
         reset_db()
         cypher(
             """
-            CREATE (o1:business_object {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
-            CREATE (o2:business_object {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
+            CREATE (o1:BusinessObject {name:'Inbound Order', description:'Inbound order object', content:'Tracks inbound order'})
+            CREATE (o2:BusinessObject {name:'Inbound Item', description:'Inbound item object', content:'Tracks inbound item'})
             CREATE (o1)-[:composition {relation_name:'contains', uuid:'boom'}]->(o2);
             """
         )

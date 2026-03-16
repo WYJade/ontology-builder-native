@@ -7,7 +7,6 @@
   },
   "classmate": [
     {
-      "id": "system",
       "name": "System",
       "description": "Represents a complete software system as the highest boundary.",
       "business_ontology_properties_list": [
@@ -26,7 +25,6 @@
       ]
     },
     {
-      "id": "project",
       "name": "Project",
       "description": "Represents an independent engineering unit inside a system.",
       "business_ontology_properties_list": [
@@ -45,7 +43,6 @@
       ]
     },
     {
-      "id": "module",
       "name": "Module",
       "description": "Represents a stable implementation unit inside a project.",
       "business_ontology_properties_list": [
@@ -64,7 +61,6 @@
       ]
     },
     {
-      "id": "business_object",
       "name": "BusinessObject",
       "description": "Business semantic subject directly processed by the system.",
       "business_ontology_properties_list": [
@@ -83,7 +79,6 @@
       ]
     },
     {
-      "id": "business_process",
       "name": "BusinessProcess",
       "description": "Stable first-level business behavior that drives actions and transitions.",
       "business_ontology_properties_list": [
@@ -102,7 +97,6 @@
       ]
     },
     {
-      "id": "source_artifact",
       "name": "SourceArtifact",
       "description": "Stable information carrier referenced or produced during processing.",
       "business_ontology_properties_list": [
@@ -121,7 +115,6 @@
       ]
     },
     {
-      "id": "state",
       "name": "State",
       "description": "Lifecycle phase of an object or process.",
       "business_ontology_properties_list": [
@@ -140,7 +133,6 @@
       ]
     },
     {
-      "id": "rule",
       "name": "Rule",
       "description": "Stable judgment or constraint unit for validation and decisions.",
       "business_ontology_properties_list": [
@@ -161,8 +153,8 @@
   ],
   "relationships": [
     {
-      "source": "business_object",
-      "target": "business_object",
+      "source": "BusinessObject",
+      "target": "BusinessObject",
       "relationtype": [
         "action",
         "composition",
@@ -180,8 +172,8 @@
       ]
     },
     {
-      "source": "business_object",
-      "target": "rule",
+      "source": "BusinessObject",
+      "target": "Rule",
       "relationtype": [
         "dependency"
       ],
@@ -189,8 +181,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_object",
-      "target": "source_artifact",
+      "source": "BusinessObject",
+      "target": "SourceArtifact",
       "relationtype": [
         "mapping"
       ],
@@ -198,8 +190,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_object",
-      "target": "state",
+      "source": "BusinessObject",
+      "target": "State",
       "relationtype": [
         "ownership"
       ],
@@ -207,8 +199,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_process",
-      "target": "business_object",
+      "source": "BusinessProcess",
+      "target": "BusinessObject",
       "relationtype": [
         "action"
       ],
@@ -216,8 +208,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_process",
-      "target": "rule",
+      "source": "BusinessProcess",
+      "target": "Rule",
       "relationtype": [
         "dependency"
       ],
@@ -225,8 +217,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_process",
-      "target": "source_artifact",
+      "source": "BusinessProcess",
+      "target": "SourceArtifact",
       "relationtype": [
         "action"
       ],
@@ -234,8 +226,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "business_process",
-      "target": "state",
+      "source": "BusinessProcess",
+      "target": "State",
       "relationtype": [
         "flow"
       ],
@@ -243,8 +235,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "module",
-      "target": "business_object",
+      "source": "Module",
+      "target": "BusinessObject",
       "relationtype": [
         "action"
       ],
@@ -252,8 +244,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "module",
-      "target": "business_process",
+      "source": "Module",
+      "target": "BusinessProcess",
       "relationtype": [
         "action"
       ],
@@ -261,8 +253,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "project",
-      "target": "module",
+      "source": "Project",
+      "target": "Module",
       "relationtype": [
         "composition"
       ],
@@ -270,8 +262,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "state",
-      "target": "rule",
+      "source": "State",
+      "target": "Rule",
       "relationtype": [
         "dependency"
       ],
@@ -279,8 +271,8 @@
       "business_ontology_relationship_properties_list": []
     },
     {
-      "source": "system",
-      "target": "project",
+      "source": "System",
+      "target": "Project",
       "relationtype": [
         "composition"
       ],

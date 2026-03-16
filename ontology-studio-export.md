@@ -43,7 +43,3 @@
 导出完成后，至少更新：
 
 - `ontology-work/state/state.md`
-
-如果导出依赖 Neo4j 查询或脚本，还要同步更新：
-
-- `ontology-work/neo4j/connection.md`

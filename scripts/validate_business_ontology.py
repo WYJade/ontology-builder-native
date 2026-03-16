@@ -124,23 +124,29 @@ def resolve_endpoint_ref(endpoint: Any) -> str | None:
 def resolve_node_type(
     node: dict[str, Any],
     allowed_types: set[str],
-    name_to_id: dict[str, str],
+    aliases_to_name: dict[str, str],
 ) -> str | None:
     node_type = node.get("type")
-    if isinstance(node_type, str) and node_type in allowed_types:
-        return node_type
+    if isinstance(node_type, str):
+        if node_type in aliases_to_name:
+            return aliases_to_name[node_type]
+        if node_type in allowed_types:
+            return node_type
 
     labels = node.get("labels")
     if isinstance(labels, list):
         for label in labels:
-            if label in name_to_id:
-                return name_to_id[label]
+            if label in aliases_to_name:
+                return aliases_to_name[label]
             if label in allowed_types:
                 return label
 
     node_type = node.get("node_type")
-    if isinstance(node_type, str) and node_type in allowed_types:
-        return node_type
+    if isinstance(node_type, str):
+        if node_type in aliases_to_name:
+            return aliases_to_name[node_type]
+        if node_type in allowed_types:
+            return node_type
     return None
 
 
@@ -226,7 +232,16 @@ def validate_business_graph(
     nodes, edges = extract_graph(business_payload)
 
     allowed_types = set(ensure_list(constraints.get("allowed_node_types", []), "allowed_node_types"))
-    name_to_id = ensure_object(constraints.get("top_class_ids_by_name", {}), "top_class_ids_by_name")
+    aliases_to_name: dict[str, str] = {}
+    for class_name in allowed_types:
+        aliases_to_name[str(class_name)] = str(class_name)
+    for class_name, aliases in ensure_object(
+        constraints.get("class_name_aliases", {}),
+        "class_name_aliases",
+    ).items():
+        aliases_to_name[str(class_name)] = str(class_name)
+        for alias in ensure_list(aliases, f"class_name_aliases.{class_name}"):
+            aliases_to_name[str(alias)] = str(class_name)
     allowed_edge_types = set(
         ensure_list(constraints.get("allowed_relation_types", []), "allowed_relation_types")
     )
@@ -287,7 +302,7 @@ def validate_business_graph(
                 )
             )
             continue
-        resolved_type = resolve_node_type(node, allowed_types, name_to_id)
+        resolved_type = resolve_node_type(node, allowed_types, aliases_to_name)
         if not resolved_type:
             node_type_errors += 1
             errors.append(
