@@ -37,8 +37,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--sample-limit",
         type=int,
-        default=20,
-        help="Maximum sample rows returned per validation check.",
+        help="Optional maximum sample rows returned per validation check.",
     )
     return parser.parse_args()
 
@@ -143,16 +142,28 @@ def query(driver: Any, database: str, cypher: str, parameters: dict[str, Any]) -
         return [dict(record.data()) for record in result]
 
 
+def with_optional_limit(cypher: str, sample_limit: int | None) -> str:
+    if sample_limit is None:
+        return cypher
+    return f"{cypher}\n        LIMIT $sample_limit"
+
+
 def collect_invalid_label_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
+    parameters: dict[str, Any] = {
+        "allowed_labels": contract["allowed_labels"],
+    }
+    if sample_limit is not None:
+        parameters["sample_limit"] = sample_limit
     rows = query(
         driver,
         database,
-        """
+        with_optional_limit(
+            """
         MATCH (n)
         WITH n, labels(n) AS node_labels
         WITH n, node_labels, [label IN node_labels WHERE NOT label IN $allowed_labels] AS invalid_labels
@@ -162,12 +173,10 @@ def collect_invalid_label_issues(
           node_labels,
           invalid_labels
         ORDER BY node_ref
-        LIMIT $sample_limit
         """,
-        {
-            "allowed_labels": contract["allowed_labels"],
-            "sample_limit": sample_limit,
-        },
+            sample_limit,
+        ),
+        parameters,
     )
     return [
         issue(
@@ -186,12 +195,18 @@ def collect_ambiguous_label_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
+    parameters: dict[str, Any] = {
+        "allowed_labels": contract["allowed_labels"],
+    }
+    if sample_limit is not None:
+        parameters["sample_limit"] = sample_limit
     rows = query(
         driver,
         database,
-        """
+        with_optional_limit(
+            """
         MATCH (n)
         WITH n, [label IN labels(n) WHERE label IN $allowed_labels] AS matched_labels
         WHERE size(matched_labels) > 1
@@ -200,12 +215,10 @@ def collect_ambiguous_label_issues(
           labels(n) AS node_labels,
           matched_labels
         ORDER BY node_ref
-        LIMIT $sample_limit
         """,
-        {
-            "allowed_labels": contract["allowed_labels"],
-            "sample_limit": sample_limit,
-        },
+            sample_limit,
+        ),
+        parameters,
     )
     return [
         issue(
@@ -223,23 +236,26 @@ def collect_ambiguous_label_issues(
 def collect_missing_label_issues(
     driver: Any,
     database: str,
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
+    parameters: dict[str, Any] = {}
+    if sample_limit is not None:
+        parameters["sample_limit"] = sample_limit
     rows = query(
         driver,
         database,
-        """
+        with_optional_limit(
+            """
         MATCH (n)
         WHERE size(labels(n)) = 0
         RETURN
           coalesce(n.uuid, n.id, n.name, elementId(n)) AS node_ref,
           labels(n) AS node_labels
         ORDER BY node_ref
-        LIMIT $sample_limit
         """,
-        {
-            "sample_limit": sample_limit,
-        },
+            sample_limit,
+        ),
+        parameters,
     )
     return [
         issue(
@@ -257,12 +273,18 @@ def collect_forbidden_schema_node_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
+    parameters: dict[str, Any] = {
+        "forbidden_labels": contract["forbidden_node_markers"],
+    }
+    if sample_limit is not None:
+        parameters["sample_limit"] = sample_limit
     rows = query(
         driver,
         database,
-        """
+        with_optional_limit(
+            """
         MATCH (n)
         WITH n, labels(n) AS node_labels
         WITH n, node_labels, [label IN node_labels WHERE label IN $forbidden_labels] AS forbidden_labels
@@ -272,12 +294,10 @@ def collect_forbidden_schema_node_issues(
           node_labels,
           forbidden_labels
         ORDER BY node_ref
-        LIMIT $sample_limit
         """,
-        {
-            "forbidden_labels": contract["forbidden_node_markers"],
-            "sample_limit": sample_limit,
-        },
+            sample_limit,
+        ),
+        parameters,
     )
     return [
         issue(
@@ -296,17 +316,24 @@ def collect_node_property_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     for label in contract["allowed_labels"]:
         required_keys = contract["per_type_required_node_properties"].get(label, [])
         allowed_keys = sorted(set(contract["per_type_allowed_node_properties"].get(label, [])))
         label_ref = sanitize_identifier(label, "label")
+        parameters: dict[str, Any] = {
+            "required_keys": required_keys,
+            "allowed_keys": allowed_keys,
+        }
+        if sample_limit is not None:
+            parameters["sample_limit"] = sample_limit
         rows = query(
             driver,
             database,
-            f"""
+            with_optional_limit(
+                f"""
             MATCH (n:`{label_ref}`)
             WITH
               n,
@@ -320,13 +347,10 @@ def collect_node_property_issues(
               unexpected_keys,
               keys(n) AS property_keys
             ORDER BY node_ref
-            LIMIT $sample_limit
             """,
-            {
-                "required_keys": required_keys,
-                "allowed_keys": allowed_keys,
-                "sample_limit": sample_limit,
-            },
+                sample_limit,
+            ),
+            parameters,
         )
         for row in rows:
             if row["missing_keys"]:
@@ -362,12 +386,19 @@ def collect_invalid_relationship_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
+    parameters: dict[str, Any] = {
+        "allowed_labels": contract["allowed_labels"],
+        "allowed_direction_keys": contract["allowed_direction_keys"],
+    }
+    if sample_limit is not None:
+        parameters["sample_limit"] = sample_limit
     rows = query(
         driver,
         database,
-        """
+        with_optional_limit(
+            """
         MATCH (a)-[r]->(b)
         WITH
           a,
@@ -398,13 +429,10 @@ def collect_invalid_relationship_issues(
           labels(b) AS target_node_labels,
           target_labels
         ORDER BY relationship_ref
-        LIMIT $sample_limit
         """,
-        {
-            "allowed_labels": contract["allowed_labels"],
-            "allowed_direction_keys": contract["allowed_direction_keys"],
-            "sample_limit": sample_limit,
-        },
+            sample_limit,
+        ),
+        parameters,
     )
     issues: list[ValidationIssue] = []
     for row in rows:
@@ -464,7 +492,7 @@ def collect_relationship_property_issues(
     driver: Any,
     database: str,
     contract: dict[str, Any],
-    sample_limit: int,
+    sample_limit: int | None,
 ) -> list[ValidationIssue]:
     issues: list[ValidationIssue] = []
     for key, rule in contract["relation_rules"].items():
@@ -473,10 +501,17 @@ def collect_relationship_property_issues(
         relation_type = sanitize_identifier(rule["relation_type"], "relation_type")
         allowed_keys = sorted(set(rule["allowed_properties"]))
         required_keys = rule["required_properties"]
+        parameters: dict[str, Any] = {
+            "required_keys": required_keys,
+            "allowed_keys": allowed_keys,
+        }
+        if sample_limit is not None:
+            parameters["sample_limit"] = sample_limit
         rows = query(
             driver,
             database,
-            f"""
+            with_optional_limit(
+                f"""
             MATCH (a:`{source_label}`)-[r:`{relation_type}`]->(b:`{target_label}`)
             WITH
               a,
@@ -493,13 +528,10 @@ def collect_relationship_property_issues(
               unexpected_keys,
               keys(r) AS relationship_property_keys
             ORDER BY relationship_ref
-            LIMIT $sample_limit
             """,
-            {
-                "required_keys": required_keys,
-                "allowed_keys": allowed_keys,
-                "sample_limit": sample_limit,
-            },
+                sample_limit,
+            ),
+            parameters,
         )
         for row in rows:
             if row["missing_keys"]:
