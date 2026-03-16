@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOP = ROOT / "templates/top-ontology/ai-dev-top-ontology-template.json"
 VALIDATOR = ROOT / "scripts/validate_neo4j_business_ontology.py"
 CONTAINER_NAME = "ontology-builder-validator-test"
-NEO4J_IMAGE = "neo4j:5.26-community"
+NEO4J_IMAGE = "neo4j:2026.02.2"
 NEO4J_USER = "neo4j"
 NEO4J_PASSWORD = "testpass123"
 
