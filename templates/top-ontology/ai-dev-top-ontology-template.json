@@ -80,19 +80,19 @@
     },
     {
       "name": "BusinessProcess",
-      "description": "Stable first-level business behavior that drives actions and transitions.",
+      "description": "Stable process unit that acts on business objects and drives their creation, change, validation, routing, termination, or recovery within a business context.",
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "note": "Required; string. Use a concrete business action or process-unit name for display and reference. Prefer names such as 'Create Order', 'Approve Order', 'Allocate Inventory', or 'Confirm Receipt'. Avoid overly broad stage names such as 'Order Management', 'Inbound Process', or other end-to-end flow labels."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "note": "Required; string. Defines the semantic boundary and business meaning of the process unit. State which business object it acts on, what business change it performs, and where its responsibility starts and ends. Do not repeat the name and do not expand into a long end-to-end process narrative."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture business-process semantics: trigger conditions, main steps, inputs/outputs, state progression path, and termination conditions."
+          "note": "Required; string. Capture process semantics: trigger conditions, target business object, key preconditions, main business rules, produced or consumed artifacts, state changes, and success or failure outcomes."
         }
       ]
     },
@@ -172,12 +172,12 @@
       ]
     },
     {
-      "source": "BusinessObject",
-      "target": "Rule",
+      "source": "Rule",
+      "target": "BusinessObject",
       "relationtype": [
-        "dependency"
+        "constraint"
       ],
-      "description": "A business object depends on rules for validity or interpretation.",
+      "description": "A rule constrains, validates, or defines the valid conditions of a business object.",
       "business_ontology_relationship_properties_list": []
     },
     {
@@ -196,6 +196,17 @@
         "ownership"
       ],
       "description": "A business object belongs to or is currently under a state.",
+      "business_ontology_relationship_properties_list": []
+    },
+    {
+      "source": "BusinessProcess",
+      "target": "BusinessProcess",
+      "relationtype": [
+        "composition",
+        "dependency",
+        "flow"
+      ],
+      "description": "A business process may be decomposed into sub-processes, depend on another process as a prerequisite, or flow into the next process as part of an end-to-end business chain.",
       "business_ontology_relationship_properties_list": []
     },
     {
