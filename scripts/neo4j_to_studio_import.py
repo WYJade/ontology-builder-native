@@ -14,6 +14,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from neo4j import GraphDatabase
 
 RESERVED_NODE_KEYS = {"uuid", "name", "node_type", "description", "version_id", "custom_properties"}
+RESERVED_TOP_CUSTOM_PROPERTY_KEYS = {"uuid", "name", "description", "node_type", "version_id"}
 DEFAULT_NAME_KEYS = ["name", "title", "code", "id"]
 DEFAULT_DESC_KEYS = ["description", "desc", "remark", "summary"]
 DEFAULT_RELATION_NAME_KEYS = ["relation_name", "name", "label"]
@@ -492,7 +493,11 @@ def load_top_schema(path: str, version_id: str, transformer: StudioImportTransfo
         business_kind = infer_top_kind(class_name, explicit_kind or item.get("kind"))
         top_label = BUSINESS_KIND_TO_TOP_LABEL[business_kind]
         top_node_type = TOP_LABEL_TO_NODE_TYPE[top_label]
-        property_keys = sorted(set(per_type_allowed.get(class_name) or item.get("properties") or []))
+        property_keys = sorted(
+            key
+            for key in set(per_type_allowed.get(class_name) or item.get("properties") or [])
+            if key not in RESERVED_TOP_CUSTOM_PROPERTY_KEYS
+        )
         class_kind_by_name[class_name] = business_kind
         allowed_node_properties[class_name] = set(property_keys)
         top_index[class_name] = {
