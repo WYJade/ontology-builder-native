@@ -178,7 +178,12 @@
         "constraint"
       ],
       "description": "A rule constrains, validates, or defines the valid conditions of a business object.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessObject",
@@ -187,7 +192,12 @@
         "mapping"
       ],
       "description": "A business object maps to source artifacts that carry its information.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessObject",
@@ -196,7 +206,12 @@
         "ownership"
       ],
       "description": "A business object belongs to or is currently under a state.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessProcess",
@@ -207,7 +222,12 @@
         "flow"
       ],
       "description": "A business process may be decomposed into sub-processes, depend on another process as a prerequisite, or flow into the next process as part of an end-to-end business chain.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessProcess",
@@ -216,7 +236,12 @@
         "action"
       ],
       "description": "A business process acts on a business object.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessProcess",
@@ -225,7 +250,12 @@
         "dependency"
       ],
       "description": "A business process depends on rules for execution or decision logic.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessProcess",
@@ -234,7 +264,12 @@
         "action"
       ],
       "description": "A business process creates, consumes, validates, or updates source artifacts.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "BusinessProcess",
@@ -243,7 +278,12 @@
         "flow"
       ],
       "description": "A business process drives or participates in state progression.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "Module",
@@ -252,7 +292,12 @@
         "action"
       ],
       "description": "A module acts on a business object from implementation side.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "Module",
@@ -261,7 +306,12 @@
         "action"
       ],
       "description": "A module carries or implements a business process.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "Project",
@@ -270,7 +320,12 @@
         "composition"
       ],
       "description": "A project is composed of modules.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "State",
@@ -279,7 +334,12 @@
         "dependency"
       ],
       "description": "A state depends on rules for transition or validation semantics.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     },
     {
       "source": "System",
@@ -288,7 +348,12 @@
         "composition"
       ],
       "description": "A system is composed of projects.",
-      "business_ontology_relationship_properties_list": []
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        }
+      ]
     }
   ]
 }

@@ -1,35 +1,10 @@
 {
-  "default_kind": "object",
-  "label_kind_map": {
-    "BusinessProcess": "process",
-    "BusinessObject": "object",
-    "SourceArtifact": "object",
-    "State": "object",
-    "Rule": "competency",
-    "Module": "object",
-    "Project": "object",
-    "System": "object"
-  },
-  "relationship_type_map": {
-    "action": "ACTION",
-    "ownership": "OWNERSHIP",
-    "mapping": "MAPPING",
-    "dependency": "DEPENDENCY",
-    "flow": "FLOW",
-    "composition": "COMPOSITION"
-  },
-  "relationship_description_map": {
-    "action": "图谱中的动作/过程关联",
-    "ownership": "图谱中的归属关系",
-    "mapping": "图谱中的映射关系",
-    "dependency": "图谱中的依赖关系",
-    "flow": "图谱中的流转关系",
-    "composition": "图谱中的组成关系"
-  },
+  "ignore_labels": ["order"],
+  "relationship_type_map": {},
+  "relationship_description_map": {},
   "node_name_keys": ["name", "title", "id"],
   "node_description_keys": ["description", "summary", "content"],
   "relation_name_keys": ["relation_name", "name", "label"],
   "fill_missing_relation_name": true,
-  "dedupe_relation_name_suffix": true,
-  "uuid_namespace": "neo4j-import-20260310-191905"
+  "dedupe_relation_name_suffix": true
 }

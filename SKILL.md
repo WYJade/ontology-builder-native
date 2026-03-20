@@ -192,23 +192,32 @@ description: >
 
 ## 场景 4：数据导出
 
-当场景判断结果进入“场景 4：数据导出”时，目标是根据本 skill 内置的导出说明，生成 OntologyStudio 可导入包。
+用顶本 + Neo4j 业务数据，生成可直接导入 OntologyStudio 的 JSON 文件。
 
-导出说明位置：
+执行步骤：
 
-1. `ontology-studio-export.md`
+1. 向用户确认：`请确认所有数据已经 Review 通过并可以进行导出。` 未确认前不开始。
+2. 执行导出脚本：
 
-执行要求：
+```bash
+python <skill_dir>/scripts/neo4j_to_studio_import.py \
+  --top-json ontology-work/outputs/top-ontology.json \
+  --uri <bolt_uri> --user <username> --password <password> \
+  --database neo4j \
+  --config <skill_dir>/neo4j-export-config-example.json \
+  --output ontology-work/outputs/ontology-studio-import.json \
+  --ontology-name <名称> --source-name <来源标识> \
+  --pretty
+```
 
-1. 只有当用户明确要求生成 OntologyStudio 可导入包时，才进入该场景。
-2. 开始导出前，必须先向用户确认：
-   - `请确认所有数据已经Review通过并可以进行导出。`
-4. 只有用户明确确认后，才能开始导出。
-5. 默认导出文件路径为 `ontology-work/outputs/ontology-studio-import.json`。
-6. 如果源数据来自 Neo4j 且数据量较大，优先按当前 skill 目录下 `ontology-studio-export.md` 中约定的脚本方式导出。
-7. 导出包中的 `ontology.top` 必须直接来自 `ontology-work/outputs/top-ontology.json`的数据；Neo4j 只能作为 `ontology.business` 的来源，不能反推新的顶本。
-8. 导出完成后，立即更新：
-   - `ontology-work/state/state.md`
+3. 导出完成后更新 `ontology-work/state/state.md`。
+
+硬性规则：
+- `ontology-work/outputs/top-ontology.json` 是 `ontology.top` 的唯一来源，禁止从 Neo4j 反推顶本
+- Neo4j 只提供 `ontology.business` 数据
+- 如果 Neo4j 数据与顶本不一致，脚本会报错，先修数据或顶本再重新导出
+- 导入包格式见 `import-package-spec.md`
+- 配置文件字段说明见 `neo4j-export-config-example.json`
 
 
 ## 通用记录与产物
