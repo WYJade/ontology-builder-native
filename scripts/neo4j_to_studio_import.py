@@ -28,7 +28,7 @@ from neo4j import GraphDatabase
 # ---------------------------------------------------------------------------
 
 # Properties managed by the platform; never appear in business node output
-RESERVED_NODE_KEYS = {"id", "uuid", "name", "description", "node_type", "version_id", "custom_properties"}
+RESERVED_NODE_KEYS = {"id", "uuid", "node_type", "version_id", "custom_properties"}
 
 DEFAULT_NAME_KEYS = ["name", "title", "code", "id"]
 DEFAULT_DESC_KEYS = ["description", "desc", "remark", "summary"]
@@ -205,6 +205,24 @@ def _fetch_graph(uri: str, user: str, password: str, database: str) -> Tuple[Lis
 # ---------------------------------------------------------------------------
 # Transform
 # ---------------------------------------------------------------------------
+
+def _ensure_classmate_ids(raw_top: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure each classmate/classes entry has an 'id' field (defaults to 'name').
+
+    The platform's _build_flattened_relationships uses item.get("id") to build
+    its node_map. Without 'id', the map is empty and all top relationships are lost.
+    """
+    import copy
+    out = copy.deepcopy(raw_top)
+    for key in ("classmate", "classes"):
+        items = out.get(key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if isinstance(item, dict) and not item.get("id"):
+                item["id"] = item.get("name", "")
+    return out
+
 
 def _extract_id(props: Dict[str, Any], element_id: str) -> str:
     for key in ("id", "uuid"):
@@ -395,6 +413,10 @@ def transform(
         biz_rels.append(entry)
 
     # --- Assemble package ---
+    # Ensure each classmate entry has "id" = "name" so the platform's
+    # _build_flattened_relationships can build its node_map lookup.
+    top_out = _ensure_classmate_ids(raw_top)
+
     return {
         "meta": {
             "format_version": "2.0",
@@ -407,7 +429,7 @@ def transform(
             },
         },
         "ontology": {
-            "top": raw_top,  # 顶本原文直传，平台自行 compile
+            "top": top_out,
             "business": {
                 "nodes": prepared,
                 "relationships": biz_rels,
