@@ -82,8 +82,11 @@ def normalize_top_ontology(top_ontology: dict[str, Any]) -> dict[str, Any]:
                 raise SystemExit(
                     f"classmate.{canonical_name}.business_ontology_properties_list requires property_key."
                 )
+            if bool(prop.get("required", False)):
+                required_keys.append(key)
+            else:
+                optional_keys.append(key)
             required_node_properties.add(key)
-            required_keys.append(key)
         class_extra_property_schema[canonical_name] = {"optional_keys": optional_keys}
         per_type_required_node_properties[canonical_name] = sorted(set(required_keys))
         per_type_allowed_node_properties[canonical_name] = sorted(
