@@ -1,8 +1,8 @@
-# 顶层本体抽取规范说明
+# 顶层本体模板格式规范
 
 ## 核心定位
 
-这份模板的核心不仅仅“展示结构”，更是作为**业务本体抽取白名单与约束清单**。
+这份模板既是顶层本体的结构定义，也是**业务本体抽取的白名单与约束清单**。
 
 对应文件：`templates/top-ontology/ai-dev-top-ontology-template.json`
 
@@ -15,46 +15,94 @@
 
 ---
 
-## 节点抽取规范（classmate）
+## 根结构
 
-`classmate[].name` 既是元类展示名称，也是顶层本体中的唯一标识。
-
-`classmate[].name` 必须使用无空格命名，不允许出现空格。
-
-每个元类下的 `business_ontology_properties_list` 用于约束抽取属性。
-属性定义项使用统一结构：`property_key + note`。
-当前模板中的属性清单均包含以下三个属性项：
-
-1. `name`
-2. `description`
-3. `content`
-
-当前模板通过 `note` 文本说明这些属性的约束语义，当前内容为：
-
-- `name`：必填字符串。用于业务语义下的规范名称，不是技术 ID、路径或表名。
-- `description`：必填字符串。用于定义语义边界与业务定义，不重复 `name`，不展开流程步骤。
-- `content`：必填字符串。按元类提取核心业务语义内容。
+```json
+{
+  "classmate": [],
+  "relationships": []
+}
+```
 
 ---
 
-## 关系抽取规范（relationships）
+## 元类格式（classmate）
 
-`relationships` 中的每一项表示一条合法的 `source -> target` 关系规则。
+每个元类包含以下字段：
 
-每条规则定义：
+- `id`：稳定标识符，作为标准引用键
+- `name`：元类显示名称，必须非空，无空格
+- `description`：元类语义描述
+- `business_ontology_properties_list`：该元类实例允许的业务属性列表
 
-1. `source`
-2. `target`
-3. `relationtype`（列表：允许的关系范畴）
-4. `business_ontology_relationship_properties_list`
-5. 关系属性定义项结构：`property_key + required`
+属性定义项使用统一结构：`property_key + required + note`
 
-关系属性规则当前仅在 `business_object -> business_object` 上定义：`relation_name`。
+- `property_key`（字符串）：属性名
+- `required`（布尔值）：该属性对实例是否必填
+- `note`（字符串）：属性的语义约束说明
 
-`required` 规则：
+### 系统必须属性
 
-1. `business_object -> business_object`：`relation_name` 必填（`true`）
-2. 其他 `source -> target`：不定义 `relation_name`（关系属性列表为空）
+每个元类的 `business_ontology_properties_list` 必须包含：
+
+- `name`（required: true）
+- `description`（required: true）
+- 不得包含 `version_id`
+
+其余属性为业务自定义，按需添加。
+
+### 示例
+
+```json
+{
+  "id": "business_object",
+  "name": "BusinessObject",
+  "description": "Business semantic subject directly processed by the system.",
+  "business_ontology_properties_list": [
+    {
+      "property_key": "name",
+      "required": true,
+      "note": "Canonical business name used for display and reference."
+    },
+    {
+      "property_key": "description",
+      "required": true,
+      "note": "Defines the semantic boundary and business definition of the node."
+    },
+    {
+      "property_key": "content",
+      "required": false,
+      "note": "Capture the main semantic details of the node when needed."
+    }
+  ]
+}
+```
+
+---
+
+## 关系格式（relationships）
+
+每条关系包含以下字段：
+
+- `source`：源类引用（推荐使用元类 `id`）
+- `target`：目标类引用（推荐使用元类 `id`）
+- `relationtype`：允许的关系类型列表
+- `description`：关系的语义说明
+- `business_ontology_relationship_properties_list`：可选的业务侧关系属性
+
+关系属性定义项结构：`property_key + required`
+
+### 示例
+
+```json
+{
+  "source": "business_process",
+  "target": "business_object",
+  "relationtype": ["action"],
+  "description": "A business process acts on a business object.",
+  "business_ontology_relationship_properties_list": []
+}
+```
 
 ---
 
@@ -63,13 +111,12 @@
 输出业务本体前，至少检查：
 
 1. 节点类型是否都在 `classmate[].name` 内
-2. 节点属性是否覆盖该元类当前模板定义的属性项（`name/description/content`），并满足各属性 `note` 中描述的约束
+2. 节点属性是否满足 `required` 约束及 `note` 中描述的语义要求
 3. 边的 `source -> target` 是否在 `relationships` 中有定义
 4. 边的关系范畴是否在对应 `relationtype` 列表中
-5. `business_object -> business_object` 的边是否填写 `relation_name`
 
 ---
 
 ## 一句话总结
 
-这份模板用于明确“能抽什么、怎么抽、最少抽哪些字段”，用于稳定约束业务本体抽取质量。
+这份模板用于明确"能抽什么、怎么抽、最少抽哪些字段"，用于稳定约束业务本体抽取质量。

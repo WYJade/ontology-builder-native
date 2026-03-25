@@ -69,7 +69,7 @@ def normalize_properties(item: dict[str, Any]) -> dict[str, Any]:
         properties = {}
     merged = dict(properties)
     for key, value in item.items():
-        if key in {"id", "type", "labels", "node_type", "properties", "from", "to", "start", "end"}:
+        if key in {"id", "type", "labels", "node_type", "properties", "from", "to", "start", "end", "description"}:
             continue
         merged.setdefault(key, value)
     return merged

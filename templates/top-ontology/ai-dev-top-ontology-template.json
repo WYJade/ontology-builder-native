@@ -12,15 +12,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture system-level boundary information: system goals, covered business domains, external system boundaries, global constraints, and governance scope."
+          "required": true,
+          "note": "Capture system-level boundary information: system goals, covered business domains, external system boundaries, global constraints, and governance scope."
         }
       ]
     },
@@ -30,15 +33,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture project-level information: project responsibilities, service boundaries, key upstream/downstream dependencies, and deployment/maintenance ownership boundaries."
+          "required": true,
+          "note": "Capture project-level information: project responsibilities, service boundaries, key upstream/downstream dependencies, and deployment/maintenance ownership boundaries."
         }
       ]
     },
@@ -48,15 +54,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture module-level information: module responsibilities, core capabilities, input/output business objects, and collaboration with other modules."
+          "required": true,
+          "note": "Capture module-level information: module responsibilities, core capabilities, input/output business objects, and collaboration with other modules."
         }
       ]
     },
@@ -66,15 +75,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture business-object semantics: business definition, key identifying elements, lifecycle highlights, and semantic distinctions from other objects."
+          "required": true,
+          "note": "Capture business-object semantics: business definition, key identifying elements, lifecycle highlights, and semantic distinctions from other objects."
         }
       ]
     },
@@ -84,15 +96,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Use a concrete business action or process-unit name for display and reference. Prefer names such as 'Create Order', 'Approve Order', 'Allocate Inventory', or 'Confirm Receipt'. Avoid overly broad stage names such as 'Order Management', 'Inbound Process', or other end-to-end flow labels."
+          "required": true,
+          "note": "Use a concrete business action or process-unit name for display and reference. Prefer names such as 'Create Order', 'Approve Order', 'Allocate Inventory', or 'Confirm Receipt'. Avoid overly broad stage names such as 'Order Management', 'Inbound Process', or other end-to-end flow labels."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business meaning of the process unit. State which business object it acts on, what business change it performs, and where its responsibility starts and ends. Do not repeat the name and do not expand into a long end-to-end process narrative."
+          "required": true,
+          "note": "Defines the semantic boundary and business meaning of the process unit. State which business object it acts on, what business change it performs, and where its responsibility starts and ends. Do not repeat the name and do not expand into a long end-to-end process narrative."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture process semantics: trigger conditions, target business object, key preconditions, main business rules, produced or consumed artifacts, state changes, and success or failure outcomes."
+          "required": true,
+          "note": "Capture process semantics: trigger conditions, target business object, key preconditions, main business rules, produced or consumed artifacts, state changes, and success or failure outcomes."
         }
       ]
     },
@@ -102,15 +117,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture artifact semantics: purpose, source and destination, key information carried, and creation/update timing."
+          "required": true,
+          "note": "Capture artifact semantics: purpose, source and destination, key information carried, and creation/update timing."
         }
       ]
     },
@@ -120,15 +138,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture state semantics: state definition, entry conditions, executable actions, and allowed next states."
+          "required": true,
+          "note": "Capture state semantics: state definition, entry conditions, executable actions, and allowed next states."
         }
       ]
     },
@@ -138,15 +159,18 @@
       "business_ontology_properties_list": [
         {
           "property_key": "name",
-          "note": "Required; string. Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
         },
         {
           "property_key": "description",
-          "note": "Required; string. Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
         },
         {
           "property_key": "content",
-          "note": "Required; string. Capture rule semantics: rule objective, decision conditions, constrained objects, post-hit actions, and exceptions."
+          "required": true,
+          "note": "Capture rule semantics: rule objective, decision conditions, constrained objects, post-hit actions, and exceptions."
         }
       ]
     }
