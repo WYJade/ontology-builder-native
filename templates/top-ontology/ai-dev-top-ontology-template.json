@@ -192,6 +192,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -206,6 +210,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -220,6 +228,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -234,6 +246,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -250,6 +266,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -264,6 +284,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -278,6 +302,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -292,6 +320,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -306,6 +338,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -320,6 +356,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -334,6 +374,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -348,6 +392,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -362,6 +410,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     },
@@ -376,6 +428,10 @@
         {
           "property_key": "relation_name",
           "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
         }
       ]
     }
