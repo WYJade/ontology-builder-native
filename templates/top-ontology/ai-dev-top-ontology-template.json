@@ -1,7 +1,7 @@
 {
   "meta": {
     "ontology_name": "AI Dev Top Ontology",
-    "version": "v2.0",
+    "version": "v2.1",
     "status": "ready_for_reference",
     "description": "Minimal, logical top ontology JSON schema for AI-assisted engineering analysis. This artifact is authoritative in JSON form and must not be imported into Neo4j."
   },
@@ -133,6 +133,57 @@
       ]
     },
     {
+      "name": "APIEndpoint",
+      "description": "Stable API contract endpoint that exposes or consumes business capabilities across module, application, or integration boundaries.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical endpoint name used for display and reference. Normalize the OpenAPI summary into a stable business-facing endpoint name instead of using the raw path as the primary display name."
+        },
+        {
+          "property_key": "summary",
+          "required": true,
+          "note": "Preserve the original OpenAPI summary from the Apifox index so the ontology can serve as a fast API contract index."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Integrated business-facing endpoint description distilled from the Apifox operation definition. Explain the business capability and boundary without merely repeating the summary or raw path."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Use only when preserving longer operation context is helpful for fast reuse, such as key request or response semantics, important constraints, or a compact copy of the operation text."
+        },
+        {
+          "property_key": "path",
+          "required": true,
+          "note": "Canonical API route template from OpenAPI, such as '/outbound/wms-pick-suggest/rebuild/by-task/{taskId}'."
+        },
+        {
+          "property_key": "method",
+          "required": true,
+          "note": "HTTP operation verb from OpenAPI such as GET, POST, PUT, DELETE, or PATCH."
+        },
+        {
+          "property_key": "openapi_operation_ref",
+          "required": true,
+          "note": "Stable local reference to the concrete Apifox operation definition, including file path and method fragment, such as 'apifox/project-4853761-wms-3.0/paths/_wms_outbound_wms-pick-suggest_rebuild_by-task_%7BtaskId%7D.json#post'."
+        },
+        {
+          "property_key": "api_level",
+          "required": false,
+          "note": "API abstraction layer derived from the Apifox tag and path convention. Use 'level1' for atomic backend APIs that mainly expose raw record fields such as ids, codes, and statuses; use 'level2' for BAM/BFF APIs that expose enriched read models, display names, and aggregated context."
+        },
+        {
+          "property_key": "api_audience",
+          "required": false,
+          "note": "API audience boundary. Use 'internal' for internal WMS APIs used by internal services, apps, or BFF layers; use 'public' for external-facing APIs intended for customers or partners. This property is independent from api_level."
+        }
+      ]
+    },
+    {
       "name": "State",
       "description": "Lifecycle phase of an object or process.",
       "business_ontology_properties_list": [
@@ -236,6 +287,80 @@
       ]
     },
     {
+      "source": "APIEndpoint",
+      "target": "SourceArtifact",
+      "relationtype": [
+        "mapping"
+      ],
+      "description": "An API endpoint may map to controller code, client code, gateway configuration, interface documentation, or integration evidence artifacts.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "source": "APIEndpoint",
+      "target": "Rule",
+      "relationtype": [
+        "dependency"
+      ],
+      "description": "An API endpoint may depend on rules for request validation, routing decisions, eligibility checks, or rejection behavior.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "source": "APIEndpoint",
+      "target": "BusinessProcess",
+      "relationtype": [
+        "action"
+      ],
+      "description": "An API endpoint may trigger, expose, or encapsulate a business process as an interaction boundary.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "source": "APIEndpoint",
+      "target": "BusinessObject",
+      "relationtype": [
+        "query",
+        "mutate",
+        "dependency"
+      ],
+      "description": "An API endpoint may query a primary business object, mutate a primary business object, or depend on additional business objects as request context, lookup context, or operational prerequisites.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
       "source": "BusinessObject",
       "target": "State",
       "relationtype": [
@@ -277,9 +402,11 @@
       "source": "BusinessProcess",
       "target": "BusinessObject",
       "relationtype": [
-        "action"
+        "action",
+        "dependency",
+        "flow"
       ],
-      "description": "A business process acts on a business object.",
+      "description": "A business process may act on a business object, depend on a business object as execution context or prerequisite, or produce a downstream business object outcome.",
       "business_ontology_relationship_properties_list": [
         {
           "property_key": "relation_name",
@@ -313,9 +440,28 @@
       "source": "BusinessProcess",
       "target": "SourceArtifact",
       "relationtype": [
-        "action"
+        "action",
+        "mapping"
       ],
-      "description": "A business process creates, consumes, validates, or updates source artifacts.",
+      "description": "A business process creates, consumes, validates, updates, or is evidenced by source artifacts.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "source": "Rule",
+      "target": "SourceArtifact",
+      "relationtype": [
+        "mapping"
+      ],
+      "description": "A rule may be evidenced by or directly mapped to source artifacts that encode or document its logic.",
       "business_ontology_relationship_properties_list": [
         {
           "property_key": "relation_name",
@@ -370,6 +516,24 @@
         "action"
       ],
       "description": "A module carries or implements a business process.",
+      "business_ontology_relationship_properties_list": [
+        {
+          "property_key": "relation_name",
+          "required": true
+        },
+        {
+          "property_key": "description",
+          "required": false
+        }
+      ]
+    },
+    {
+      "source": "Module",
+      "target": "APIEndpoint",
+      "relationtype": [
+        "action"
+      ],
+      "description": "A module may expose, proxy, implement, or consume an API endpoint.",
       "business_ontology_relationship_properties_list": [
         {
           "property_key": "relation_name",
