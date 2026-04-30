@@ -46,7 +46,7 @@ def _parse_stdout(stdout: str) -> Any:
         return text
 
 
-def run_script(script_name: str, args: list[str], timeout_seconds: int = _DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
+def run_script(script_name: str, args: list[str], timeout_seconds: int | None = _DEFAULT_TIMEOUT_SECONDS) -> dict[str, Any]:
     script = script_path(script_name)
     command = [sys.executable, str(script), *args]
     try:
@@ -58,11 +58,12 @@ def run_script(script_name: str, args: list[str], timeout_seconds: int = _DEFAUL
             timeout=timeout_seconds,
         )
     except subprocess.TimeoutExpired as exc:
+        timeout_label = "without timeout" if timeout_seconds is None else f"after {timeout_seconds} seconds"
         return {
             "ok": False,
             "script": script_name,
             "command": _mask_command(command),
-            "error": f"Local script timed out after {timeout_seconds} seconds",
+            "error": f"Local script timed out {timeout_label}",
             "stdout": exc.stdout or "",
             "stderr": exc.stderr or "",
         }

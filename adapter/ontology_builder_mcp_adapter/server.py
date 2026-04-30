@@ -342,7 +342,7 @@ def builder_ensure_playwright_runtime(skip_browser_install: bool = False, confir
     args: list[str] = []
     if skip_browser_install:
         args.append("--skip-browser-install")
-    return run_script("ensure_playwright_runtime.py", args, timeout_seconds=1200)
+    return run_script("ensure_playwright_runtime.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(

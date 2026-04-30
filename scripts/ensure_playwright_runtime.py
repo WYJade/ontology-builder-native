@@ -31,6 +31,20 @@ def playwright_installed() -> bool:
     return importlib.util.find_spec("playwright") is not None
 
 
+def chromium_available() -> tuple[bool, str | None]:
+    if not playwright_installed():
+        return False, "Playwright Python package is not installed"
+    try:
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            browser.close()
+        return True, None
+    except Exception as exc:
+        return False, str(exc)
+
+
 def ensure_package() -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     if playwright_installed():
@@ -49,12 +63,25 @@ def ensure_package() -> list[dict[str, Any]]:
 
 
 def ensure_browser() -> dict[str, Any]:
+    available, reason = chromium_available()
+    if available:
+        return {
+            "step": "chromium_runtime",
+            "status": "already_available",
+        }
+
     result = run_command([sys.executable, "-m", "playwright", "install", "chromium"])
+    available_after_install, verify_error = chromium_available()
+    status = "installed" if available_after_install else "installed_but_unavailable"
     return {
         "step": "chromium_runtime",
-        "status": "installed",
+        "status": status,
         "stdout": result.stdout.strip(),
+        "initial_error": reason,
+        "verify_error": verify_error,
     }
+
+
 def main() -> None:
     args = parse_args()
 
@@ -75,7 +102,16 @@ def main() -> None:
                 }
             )
         else:
-            payload["steps"].append(ensure_browser())
+            browser_step = ensure_browser()
+            payload["steps"].append(browser_step)
+            if browser_step.get("status") == "installed_but_unavailable":
+                payload["playwright_status"] = "unavailable"
+                payload["error"] = {
+                    "message": "Chromium runtime was installed but could not be launched",
+                    "detail": browser_step.get("verify_error"),
+                }
+                print(json.dumps(payload, ensure_ascii=False, indent=2))
+                raise SystemExit(1)
 
         payload["ok"] = True
         payload["playwright_status"] = "available"
