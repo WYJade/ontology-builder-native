@@ -52,8 +52,9 @@ Thumbs.db
 
 # Runtime workspace artifacts
 ontology-work/
+ontologies/*
+!ontologies/.gitkeep
 .venv/
-adapter/.venv/
 __pycache__/
 *.egg-info/
 build/

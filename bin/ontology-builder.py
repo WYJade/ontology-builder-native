@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+
+DEFAULT_STUDIO_BASE_URL = "https://ontology-studio.item.com"
+BUILDER_API_PATH = "/api/v1/ontology-builder"
+NATIVE_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = NATIVE_ROOT / "scripts"
+
+
+def _base_url(name: str, fallback: str | None = None, override: str | None = None) -> str:
+    value = override or os.environ.get(name) or fallback or DEFAULT_STUDIO_BASE_URL
+    return value.strip().rstrip("/")
+
+
+def web_base_url(args: argparse.Namespace | None = None) -> str:
+    return _base_url("ONTOLOGY_STUDIO_WEB_BASE_URL", override=getattr(args, "web_base_url", None))
+
+
+def api_base_url(args: argparse.Namespace | None = None) -> str:
+    return _base_url("ONTOLOGY_STUDIO_API_BASE_URL", web_base_url(args), getattr(args, "api_base_url", None))
+
+
+def builder_api_url(args: argparse.Namespace | None = None) -> str:
+    return f"{api_base_url(args)}{BUILDER_API_PATH}"
+
+
+def client_code(args: argparse.Namespace | None = None) -> str:
+    return (getattr(args, "client_code", None) or os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+
+
+def print_json(payload: dict[str, Any]) -> int:
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    return 0 if payload.get("ok") else 1
+
+
+def unwrap_response(payload: dict[str, Any]) -> object:
+    if isinstance(payload, dict) and "data" in payload:
+        return payload["data"]
+    return payload
+
+
+def request_json(args: argparse.Namespace, path: str) -> object:
+    code = client_code(args)
+    if not code:
+        raise RuntimeError("Missing client code. Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.")
+    url = f"{builder_api_url(args)}{path}"
+    request = urllib.request.Request(url, headers={"X-Ontology-Studio-Client-Code": code})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            raw = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
+    return unwrap_response(json.loads(raw))
+
+
+def script_path(name: str) -> Path:
+    path = (SCRIPTS_DIR / name).resolve()
+    if not path.is_file() or SCRIPTS_DIR.resolve() not in path.parents:
+        raise RuntimeError(f"Local script not found: {name}")
+    return path
+
+
+def add_optional(command: list[str], flag: str, value: Any) -> None:
+    if value is None or value == "":
+        return
+    command.extend([flag, str(value)])
+
+
+def add_repeated(command: list[str], flag: str, values: list[str] | None) -> None:
+    for value in values or []:
+        command.extend([flag, str(value)])
+
+
+def run_script(script_name: str, script_args: list[str]) -> int:
+    command = [sys.executable, str(script_path(script_name)), *script_args]
+    completed = subprocess.run(command, check=False)
+    return int(completed.returncode)
+
+
+def require_client_code(args: argparse.Namespace) -> str:
+    code = client_code(args)
+    if not code:
+        raise RuntimeError("Missing client code. Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE.")
+    return code
+
+
+def cmd_auth_status(args: argparse.Namespace) -> int:
+    code_set = bool(client_code(args))
+    if not code_set:
+        return print_json(
+            {
+                "ok": False,
+                "client_code_set": False,
+                "client_code_url": f"{web_base_url(args)}/client-code",
+                "message": "Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.",
+            }
+        )
+    try:
+        session = request_json(args, "/session")
+    except Exception as exc:
+        return print_json({"ok": False, "client_code_set": True, "error": str(exc)})
+    return print_json({"ok": True, "client_code_set": True, "session": session})
+
+
+def cmd_auth_code_url(args: argparse.Namespace) -> int:
+    return print_json({"ok": True, "client_code_url": f"{web_base_url(args)}/client-code"})
+
+
+def cmd_prompt_get(args: argparse.Namespace) -> int:
+    try:
+        prompt = request_json(args, f"/prompts/{urllib.parse.quote(args.name)}")
+    except Exception as exc:
+        return print_json({"ok": False, "error": str(exc)})
+    if args.json:
+        return print_json({"ok": True, "prompt": prompt})
+    if isinstance(prompt, dict) and "content" in prompt:
+        print(prompt["content"])
+        return 0
+    print(json.dumps(prompt, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_resource_get(args: argparse.Namespace) -> int:
+    try:
+        resource = request_json(args, f"/resources/{urllib.parse.quote(args.key, safe='')}")
+    except Exception as exc:
+        return print_json({"ok": False, "error": str(exc)})
+    if args.json:
+        return print_json({"ok": True, "resource": resource})
+    if isinstance(resource, dict) and "content" in resource:
+        print(resource["content"])
+        return 0
+    print(json.dumps(resource, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_top_compile(args: argparse.Namespace) -> int:
+    return run_script("compile_top_constraints.py", ["--top", args.top, "--out", args.out])
+
+
+def cmd_top_render_review(args: argparse.Namespace) -> int:
+    return run_script("render_top_ontology_review.py", ["--top", args.top, "--out", args.out])
+
+
+def cmd_business_validate_file(args: argparse.Namespace) -> int:
+    command = ["--top", args.top, "--business", args.business]
+    add_optional(command, "--report-json", args.report_json)
+    add_optional(command, "--report-md", args.report_md)
+    add_optional(command, "--process-name", args.process_name)
+    return run_script("validate_business_ontology.py", command)
+
+
+def cmd_neo4j_validate(args: argparse.Namespace) -> int:
+    command = ["--top", args.top, "--uri", args.uri, "--user", args.user, "--password", args.password, "--database", args.database]
+    add_optional(command, "--report-json", args.report_json)
+    add_optional(command, "--report-md", args.report_md)
+    add_optional(command, "--process-name", args.process_name)
+    add_optional(command, "--sample-limit", args.sample_limit)
+    return run_script("validate_neo4j_business_ontology.py", command)
+
+
+def cmd_neo4j_preview_query(args: argparse.Namespace) -> int:
+    command = ["--top", args.top, "--intent", args.intent, "--limit", str(args.limit)]
+    add_optional(command, "--business", args.business)
+    return run_script("generate_neo4j_preview_query.py", command)
+
+
+def cmd_neo4j_preview_browser(args: argparse.Namespace) -> int:
+    command = ["--browser-url", args.browser_url, "--cypher", args.cypher]
+    add_optional(command, "--bolt-uri", args.bolt_uri)
+    add_optional(command, "--username", args.username)
+    add_optional(command, "--password", args.password)
+    if args.headless:
+        command.append("--headless")
+    return run_script("preview_neo4j_browser.py", command)
+
+
+def cmd_neo4j_export(args: argparse.Namespace) -> int:
+    command = [
+        "--top-json",
+        args.top_json,
+        "--uri",
+        args.uri,
+        "--user",
+        args.user,
+        "--password",
+        args.password,
+        "--database",
+        args.database,
+        "--output",
+        args.output,
+        "--version-id",
+        args.version_id,
+        "--ontology-name",
+        args.ontology_name,
+        "--source-name",
+        args.source_name,
+    ]
+    add_optional(command, "--config", args.config)
+    if args.pretty:
+        command.append("--pretty")
+    if args.strict:
+        command.append("--strict")
+    return run_script("neo4j_to_studio_import.py", command)
+
+
+def cmd_runtime_playwright(args: argparse.Namespace) -> int:
+    command: list[str] = []
+    if args.skip_browser_install:
+        command.append("--skip-browser-install")
+    return run_script("ensure_playwright_runtime.py", command)
+
+
+def cmd_sync_plan_import(args: argparse.Namespace) -> int:
+    command = ["--import-file", args.import_file]
+    if args.skip_hash:
+        command.append("--skip-hash")
+    return run_script("plan_studio_sync.py", command)
+
+
+def cmd_sync_import(args: argparse.Namespace) -> int:
+    command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--client-code",
+        require_client_code(args),
+        "--import-file",
+        args.import_file,
+        "--state-file",
+        args.state_file,
+        "--timeout-seconds",
+        str(args.timeout_seconds),
+        "--poll-interval",
+        str(args.poll_interval),
+    ]
+    if args.wait:
+        command.append("--wait")
+    return run_script("import_ontology_to_studio.py", command)
+
+
+def cmd_resource_upload_plan(args: argparse.Namespace) -> int:
+    command = ["--state-file", args.state_file, "--workdir", args.workdir]
+    add_optional(command, "--ontology-base-id", args.ontology_base_id)
+    add_repeated(command, "--path", args.paths)
+    return run_script("plan_resource_upload.py", command)
+
+
+def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
+    command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--client-code",
+        require_client_code(args),
+        "--state-file",
+        args.state_file,
+        "--workdir",
+        args.workdir,
+    ]
+    add_optional(command, "--ontology-base-id", args.ontology_base_id)
+    add_repeated(command, "--path", args.paths)
+    return run_script("upload_bind_resources_to_studio.py", command)
+
+
+def common_parent() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--client-code", default=None, help="OntologyStudio client code. Prefer current command env when possible.")
+    parser.add_argument("--web-base-url", default=None, help="OntologyStudio web base URL. Defaults to production.")
+    parser.add_argument("--api-base-url", default=None, help="OntologyStudio API base URL. Defaults to web base URL.")
+    return parser
+
+
+def build_parser() -> argparse.ArgumentParser:
+    common = common_parent()
+    parser = argparse.ArgumentParser(prog="ontology-builder", description="OntologyStudio local builder Python CLI.", parents=[common])
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    auth = subparsers.add_parser("auth", help="OntologyStudio client code helpers.")
+    auth_subparsers = auth.add_subparsers(dest="auth_command", required=True)
+    auth_subparsers.add_parser("status", help="Check client code and Studio connectivity.").set_defaults(func=cmd_auth_status)
+    auth_subparsers.add_parser("code-url", help="Print the OntologyStudio client code page URL.").set_defaults(func=cmd_auth_code_url)
+
+    prompt = subparsers.add_parser("prompt", help="Read OntologyStudio builder prompts.")
+    prompt_subparsers = prompt.add_subparsers(dest="prompt_command", required=True)
+    prompt_get = prompt_subparsers.add_parser("get", help="Fetch a builder prompt by name.")
+    prompt_get.add_argument("name")
+    prompt_get.add_argument("--json", action="store_true")
+    prompt_get.set_defaults(func=cmd_prompt_get)
+
+    resource = subparsers.add_parser("resource", help="Read OntologyStudio builder resources.")
+    resource_subparsers = resource.add_subparsers(dest="resource_command", required=True)
+    resource_get = resource_subparsers.add_parser("get", help="Fetch a builder resource by key or URI.")
+    resource_get.add_argument("key")
+    resource_get.add_argument("--json", action="store_true")
+    resource_get.set_defaults(func=cmd_resource_get)
+
+    top = subparsers.add_parser("top", help="Top ontology local commands.")
+    top_subparsers = top.add_subparsers(dest="top_command", required=True)
+    top_compile = top_subparsers.add_parser("compile-constraints")
+    top_compile.add_argument("--top", required=True)
+    top_compile.add_argument("--out", required=True)
+    top_compile.set_defaults(func=cmd_top_compile)
+    top_render = top_subparsers.add_parser("render-review")
+    top_render.add_argument("--top", required=True)
+    top_render.add_argument("--out", required=True)
+    top_render.set_defaults(func=cmd_top_render_review)
+
+    business = subparsers.add_parser("business", help="Business ontology local commands.")
+    business_subparsers = business.add_subparsers(dest="business_command", required=True)
+    business_validate = business_subparsers.add_parser("validate-file")
+    business_validate.add_argument("--top", required=True)
+    business_validate.add_argument("--business", required=True)
+    business_validate.add_argument("--report-json")
+    business_validate.add_argument("--report-md")
+    business_validate.add_argument("--process-name")
+    business_validate.set_defaults(func=cmd_business_validate_file)
+
+    neo4j = subparsers.add_parser("neo4j", help="Neo4j local commands.")
+    neo4j_subparsers = neo4j.add_subparsers(dest="neo4j_command", required=True)
+    neo4j_validate = neo4j_subparsers.add_parser("validate")
+    neo4j_validate.add_argument("--top", required=True)
+    neo4j_validate.add_argument("--uri", required=True)
+    neo4j_validate.add_argument("--user", required=True)
+    neo4j_validate.add_argument("--password", required=True)
+    neo4j_validate.add_argument("--database", default="neo4j")
+    neo4j_validate.add_argument("--report-json")
+    neo4j_validate.add_argument("--report-md")
+    neo4j_validate.add_argument("--process-name")
+    neo4j_validate.add_argument("--sample-limit", type=int)
+    neo4j_validate.set_defaults(func=cmd_neo4j_validate)
+    neo4j_query = neo4j_subparsers.add_parser("preview-query")
+    neo4j_query.add_argument("--top", required=True)
+    neo4j_query.add_argument("--business")
+    neo4j_query.add_argument("--intent", default="查看当前插入数据")
+    neo4j_query.add_argument("--limit", type=int, default=100)
+    neo4j_query.set_defaults(func=cmd_neo4j_preview_query)
+    neo4j_browser = neo4j_subparsers.add_parser("preview-browser")
+    neo4j_browser.add_argument("--browser-url", required=True)
+    neo4j_browser.add_argument("--cypher", required=True)
+    neo4j_browser.add_argument("--bolt-uri")
+    neo4j_browser.add_argument("--username")
+    neo4j_browser.add_argument("--password")
+    neo4j_browser.add_argument("--headless", action="store_true")
+    neo4j_browser.set_defaults(func=cmd_neo4j_preview_browser)
+    neo4j_export = neo4j_subparsers.add_parser("export-import-json")
+    neo4j_export.add_argument("--top-json", required=True)
+    neo4j_export.add_argument("--uri", required=True)
+    neo4j_export.add_argument("--user", required=True)
+    neo4j_export.add_argument("--password", required=True)
+    neo4j_export.add_argument("--database", default="neo4j")
+    neo4j_export.add_argument("--config")
+    neo4j_export.add_argument("--output", required=True)
+    neo4j_export.add_argument("--version-id", default="imported")
+    neo4j_export.add_argument("--ontology-name", default="GeneratedOntology")
+    neo4j_export.add_argument("--source-name", default="neo4j")
+    neo4j_export.add_argument("--pretty", action="store_true", default=True)
+    neo4j_export.add_argument("--strict", action="store_true")
+    neo4j_export.set_defaults(func=cmd_neo4j_export)
+
+    runtime = subparsers.add_parser("runtime", help="Local runtime checks.")
+    runtime_subparsers = runtime.add_subparsers(dest="runtime_command", required=True)
+    runtime_playwright = runtime_subparsers.add_parser("playwright")
+    runtime_playwright.add_argument("--skip-browser-install", action="store_true")
+    runtime_playwright.set_defaults(func=cmd_runtime_playwright)
+
+    sync = subparsers.add_parser("sync", help="OntologyStudio online sync commands.")
+    sync_subparsers = sync.add_subparsers(dest="sync_command", required=True)
+    sync_plan = sync_subparsers.add_parser("plan-import")
+    sync_plan.add_argument("--import-file", required=True)
+    sync_plan.add_argument("--skip-hash", action="store_true")
+    sync_plan.set_defaults(func=cmd_sync_plan_import)
+    sync_import = sync_subparsers.add_parser("import")
+    sync_import.add_argument("--import-file", required=True)
+    sync_import.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    sync_import.add_argument("--wait", action="store_true", default=True)
+    sync_import.add_argument("--timeout-seconds", type=int, default=1800)
+    sync_import.add_argument("--poll-interval", type=float, default=2.0)
+    sync_import.set_defaults(func=cmd_sync_import)
+
+    upload = subparsers.add_parser("resource-upload", help="Resource Library upload commands.")
+    upload_subparsers = upload.add_subparsers(dest="upload_command", required=True)
+    upload_plan = upload_subparsers.add_parser("plan")
+    upload_plan.add_argument("--path", action="append", dest="paths", default=[])
+    upload_plan.add_argument("--ontology-base-id")
+    upload_plan.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    upload_plan.add_argument("--workdir", default=".")
+    upload_plan.set_defaults(func=cmd_resource_upload_plan)
+    upload_bind = upload_subparsers.add_parser("upload-bind")
+    upload_bind.add_argument("--path", action="append", dest="paths", default=[])
+    upload_bind.add_argument("--ontology-base-id")
+    upload_bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    upload_bind.add_argument("--workdir", default=".")
+    upload_bind.set_defaults(func=cmd_resource_upload_bind)
+    return parser
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        return int(args.func(args))
+    except RuntimeError as exc:
+        return print_json({"ok": False, "error": str(exc)})
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
