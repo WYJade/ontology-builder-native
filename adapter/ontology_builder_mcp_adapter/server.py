@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastmcp import FastMCP
 
 from .config import get_api_base_url, get_builder_api_url, get_client_code_url, get_web_base_url
-from .local_tools import add_optional, run_script
+from .local_tools import add_optional, cancel_local_job, get_local_job, list_local_jobs, run_script, start_script_job
 from .state import state
 from .studio_client import (
     StudioMCPError,
@@ -231,6 +231,30 @@ async def builder_get_session() -> dict:
 
 
 @adapter_mcp.tool(
+    name="builder_get_local_job",
+    description="Get the status/result of a background local adapter job.",
+)
+def builder_get_local_job(job_id: str) -> dict:
+    return get_local_job(job_id)
+
+
+@adapter_mcp.tool(
+    name="builder_list_local_jobs",
+    description="List background local adapter jobs in the current adapter process.",
+)
+def builder_list_local_jobs() -> dict:
+    return list_local_jobs()
+
+
+@adapter_mcp.tool(
+    name="builder_cancel_local_job",
+    description="Cancel a running background local adapter job.",
+)
+def builder_cancel_local_job(job_id: str) -> dict:
+    return cancel_local_job(job_id)
+
+
+@adapter_mcp.tool(
     name="builder_compile_top_constraints",
     description="Run the local top ontology constraint compiler against local files.",
 )
@@ -284,7 +308,7 @@ def builder_validate_neo4j_business_ontology(
     add_optional(args, "--report-md", report_md)
     add_optional(args, "--process-name", process_name)
     add_optional(args, "--sample-limit", sample_limit)
-    return run_script("validate_neo4j_business_ontology.py", args)
+    return start_script_job("validate_neo4j_business_ontology.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(
@@ -326,7 +350,7 @@ def builder_preview_neo4j_browser(
     add_optional(args, "--password", password)
     if headless:
         args.append("--headless")
-    return run_script("preview_neo4j_browser.py", args)
+    return start_script_job("preview_neo4j_browser.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(
@@ -342,7 +366,7 @@ def builder_ensure_playwright_runtime(skip_browser_install: bool = False, confir
     args: list[str] = []
     if skip_browser_install:
         args.append("--skip-browser-install")
-    return run_script("ensure_playwright_runtime.py", args, timeout_seconds=None)
+    return start_script_job("ensure_playwright_runtime.py", args, timeout_seconds=None, initial_wait_seconds=3.0)
 
 
 @adapter_mcp.tool(
@@ -388,7 +412,7 @@ def builder_export_neo4j_to_studio_import(
         args.append("--pretty")
     if strict:
         args.append("--strict")
-    return run_script("neo4j_to_studio_import.py", args, timeout_seconds=1800)
+    return start_script_job("neo4j_to_studio_import.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(
@@ -402,7 +426,7 @@ def builder_plan_studio_sync(
     args = ["--import-file", import_file]
     if skip_hash:
         args.append("--skip-hash")
-    return run_script("plan_studio_sync.py", args, timeout_seconds=1800)
+    return start_script_job("plan_studio_sync.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(
@@ -437,7 +461,7 @@ def builder_import_ontology_to_studio(
     ]
     if wait:
         args.append("--wait")
-    return run_script("import_ontology_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
+    return start_script_job("import_ontology_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
 
 
 @adapter_mcp.tool(
@@ -454,7 +478,7 @@ def builder_plan_resource_upload(
     add_optional(args, "--ontology-base-id", ontology_base_id)
     for path in paths or []:
         args.extend(["--path", path])
-    return run_script("plan_resource_upload.py", args, timeout_seconds=1800)
+    return start_script_job("plan_resource_upload.py", args, timeout_seconds=None)
 
 
 @adapter_mcp.tool(
@@ -489,7 +513,7 @@ def builder_upload_bind_resources_to_studio(
     add_optional(args, "--ontology-base-id", ontology_base_id)
     for path in paths or []:
         args.extend(["--path", path])
-    return run_script("upload_bind_resources_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
+    return start_script_job("upload_bind_resources_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
 
 
 def main() -> None:
