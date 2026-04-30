@@ -5,7 +5,6 @@ Usage:
     python neo4j_to_studio_import.py \
         --top-json ontology-work/outputs/top-ontology.json \
         --uri bolt://localhost:27687 --user neo4j --password 'xxx' \
-        --config neo4j-export-config-example.json \
         --output ontology-work/outputs/ontology-studio-import.json \
         --pretty
 """

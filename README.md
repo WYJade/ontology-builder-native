@@ -1,140 +1,327 @@
 # ontology-builder-native 使用指南
 
-## 一、环境准备：平台安装与 Skill 配置
+`ontology-builder-native` 是 OntologyStudio 的本地建模入口。用户在本机准备一个干净的建模工作目录，然后用 Codex、Claude Code、Kiro、Cursor、Claude Cowork 等 AI 客户端开始建模。
 
-### 1.1 选择 AI 编码平台
+当前阶段先完成一件事：
 
-本 skill 可运行在支持 skill / prompt 扩展机制的 AI 编码平台上，包括但不限于：
+```text
+AI 客户端启动
+  -> 打开 Studio 页面获取 client code
+  -> AI 把 code 放进本地 MCP adapter 的内存
+  -> AI 调 builder_get_session 验证 Studio Builder API 已联通
+```
 
-- Claude Code
-- Codex
-- Kiro
-- Cursor
-
-不同平台的 skill 安装方式有所差异。以下以 Claude Code 为例说明，如果你已经安装好平台并完成了 skill 配置，可以直接跳到 [二、开始使用](#二开始使用)。
-
-### 1.2 在 Claude Code 中安装 Skill
-
-1. 将本仓库克隆到本地，记下绝对路径，例如：
-   ```
-   /Users/yourname/tools/ontology-builder-native
-   ```
-
-2. 编辑 Claude Code 配置文件，添加 skill 路径：
-
-   - 全局配置：`~/.claude/settings.json`
-   - 项目级配置：`<项目根目录>/.claude/settings.json`
-
-   ```json
-   {
-     "skills": [
-       "/Users/yourname/tools/ontology-builder-native/SKILL.md"
-     ]
-   }
-   ```
-
-3. 重启 Claude Code 会话，skill 即生效。
+这里的 code 不会写入本地文件。
 
 ---
 
-## 二、开始使用
+## 一、先理解两个目录
 
-### 2.1 准备工作目录
+使用时只需要区分两个目录。
 
-新建一个空目录作为工作目录，一个目录对应一个本体库。如果要构建多个本体库，再建不同的目录即可。
+### 1. native 安装目录
 
-### 2.2 配置 AGENTS.md
+这是你下载并解压 `ontology-builder-native` 的地方，里面会有这些内容：
 
-在工作目录根下创建 `AGENTS.md`，写入以下内容。这样 AI 在该目录下会自动以本体建模 Agent 身份工作：
-
-```markdown
-# Ontology Builder Native Agent
-
-你是运行在当前工作目录中的本体建模 Agent，使用 `ontology-builder-native` skill 持续推进本体构建工作。
-
-## 核心产物
-
-- 当前状态：`ontology-work/state/state.md`
-- 顶层本体 JSON：`ontology-work/outputs/top-ontology.json`
-- 业务本体：`ontology-work/outputs/business-ontology.json` 或 neo4j中的数据
-- 顶层本体确认页：`ontology-work/docs/top-ontology-review.html`
-
-## 核心规则
-
-1. 业务本体必须遵守顶层本体`ontology-work/outputs/top-ontology.json`定义的类型、关系范畴、关系方向和属性约束。不允许发散，不允许私自增加属性等行为。
-2. 业务本体验证时必须重新读取 `ontology-work/outputs/top-ontology.json`，不能只依赖长对话上下文记忆。
-3. 业务本体生成后必须先校验，并确认校验通过后，才能交付用户验收。
-4. 所有正式产物和工作状态都必须回写到当前工作目录。
-5. 当前批次未确认前，不要自动推进到下一批。
-6. 当neo4j和Playwright均可用时，如果用户想查看业务本体，则默认直接使用playwright给用户生成cypher预览数据。
+```text
+adapter/
+installer/
+scripts/
+README.md
 ```
 
-### 2.3 开始工作
+你只需要记住这个目录的完整路径。后续文档统一称它为 `<native安装目录>`。
 
-**在工作目录下**打开 AI 应用（ClaudeCode），开始对话即可。skill 支持跨会话延续，在同一目录下打开AI应用会自动恢复上次的工作进度。
+
+### 2. 建模工作目录
+
+这是你真正做本体建模的目录。一个目录对应一个本体项目。
+
+你可以自己选择这个目录。后续文档统一称它为 `<建模工作目录>`。
+
+注意：
+
+- native 安装目录不要当作建模工作目录。
+- 建模工作目录一开始最好是空目录。
+- 后续生成的 `AGENTS.md`、`CLAUDE.md`、`ontology-work/` 都放在建模工作目录里。
 
 ---
 
-## 三、主要工作流程
+## 二、整体工作原理
 
-### 场景 1：Onboarding
-
-首次进入工作目录时自动触发。AI 会向你介绍整体流程，确认你理解后会初始化工作目录。这里输入继续即可。
-
-### 场景 2：顶本设计
-
-
-```
-AI：你建设本体是希望解决什么问题？在什么场景下使用？
-    - 产品设计、AI 辅助编程、产品使用支持
-    - 其它（描述您的需求）
-```
-
-回答 `产品设计、AI 辅助编程、产品使用支持` 会命中内置的预制模板，AI 会直接加载该模板作为顶层本体草案，无需从零生成。
-回答 `其它` 则需要描述你的场景，AI 会根据描述从零生成草案。
-
-顶层本体生成后，需要用户进行预览，AI 会自动打开 HTML 确认页。查看后回答：
-- `确认`
-- 或提出修改意见，如 `XX元类需要增加一个YY属性`，AI 修改后会重新生成确认页
-
-### 场景 3：业本构建
-
-顶层本体确认后，围绕具体业务流程构建业务本体实例。
-
-```
-AI：请提供可用于构建业务本体的原材料。
+```text
+Codex / Claude Code / Kiro / Cursor / Claude Cowork
+        |
+        | MCP stdio，本机进程通信
+        v
+本地 ontology-builder-mcp-adapter
+        |
+        | HTTP + X-Ontology-Studio-Client-Code
+        v
+OntologyStudio Builder API
+  /api/v1/ontology-builder
 ```
 
-回答：`原材料在 ./docs` 或 `接口文档地址是 http://...`
+关键约束：
 
-```
-AI：业务本体存储方式选择 neo4j 还是 json？
-```
+- client code 只保存在本地 adapter 进程内存中。
+- client code 不写入工作目录。
+- client code 不写入 `.env`。
+- client code 不写入 AI 客户端 MCP 配置。
+- client code 不写入 `AGENTS.md` / `CLAUDE.md`。
+- 不同 AI 客户端配置方式不同，但都连接同一个本地 adapter。
 
-回答：`neo4j`（推荐，便于可视化确认）
+---
 
-选择 neo4j 后，AI 会自动准备 Docker + Neo4j + Playwright 环境，回答 `确认` 即可。
+## 三、当前阶段操作流程
 
-之后 AI 按批次构建业务本体，每批次遵循 **抽取 → 校验 → 预览 → 确认** 的闭环：
+当前还没有一键安装器，所以需要手动做几步。后续会收敛成一个安装命令。
 
+下面步骤中统一使用两个占位符：
 
-
-```
-AI：请确认当前批次的业务本体。
-```
-
-回答：`确认` 或提出修改，如 `XX节点的描述需要修改为YY`
-
-当前批次确认后才会进入下一批。
-
-### 场景 4：数据导出
-
-所有业务本体确认通过后，可导出为 OntologyStudio 可导入的 JSON 包。
-
-对AI提出指令：我要导出数据。
-
-```
-AI：请确认所有数据已 Review 通过，是否开始导出？
+```text
+<native安装目录>：你下载并解压 ontology-builder-native 的目录
+<建模工作目录>：你准备开始建模的空目录
 ```
 
-回答：`确认，开始导出`，AI 会生成 `ontology-studio-import.json`，可直接导入 OntologyStudio。
+这里的尖括号不是命令内容。实际执行时，要替换成你电脑上的完整目录路径。路径里有空格时必须加引号。
+
+### 第 1 步：安装本地 MCP adapter
+
+进入 native 安装目录下的 `adapter` 目录：
+
+macOS / Linux：
+
+```bash
+cd "<native安装目录>/adapter"
+```
+
+Windows PowerShell：
+
+```powershell
+cd "<native安装目录>\adapter"
+```
+
+创建并启用 Python 运行环境：
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Windows PowerShell 创建并启用 Python 运行环境：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e .
+```
+
+安装完成后，会得到一个本地 MCP adapter 命令。
+
+macOS / Linux 路径示例：
+
+```text
+<native安装目录>/adapter/.venv/bin/ontology-builder-mcp-adapter
+```
+
+Windows adapter 命令路径：
+
+```text
+<native安装目录>\adapter\.venv\Scripts\ontology-builder-mcp-adapter.exe
+```
+
+### 第 2 步：准备建模工作目录
+
+创建一个干净目录：
+
+```bash
+mkdir -p "<建模工作目录>"
+```
+
+复制 AI 客户端指令文件到建模工作目录：
+
+```bash
+cp "<native安装目录>/installer/templates/AGENTS.md" "<建模工作目录>/AGENTS.md"
+cp "<native安装目录>/installer/templates/CLAUDE.md" "<建模工作目录>/CLAUDE.md"
+```
+
+文件用途：
+
+- Codex 读取 `AGENTS.md`。
+- Claude Code 读取 `CLAUDE.md`。
+- Kiro、Cursor、Claude Cowork 如果有自己的项目指令文件，就把同一份内容复制过去。
+
+### 第 3 步：配置 AI 客户端 MCP
+
+AI 客户端需要知道怎么启动本地 adapter。
+
+配置内容本质上只有三项：
+
+```text
+名称：ontology_builder
+通信方式：stdio
+启动命令：本机的 ontology-builder-mcp-adapter 路径
+```
+
+生产环境默认都是：
+
+```text
+https://ontology-studio.item.com
+```
+
+#### Codex 配置示例
+
+编辑 Codex 配置文件：
+
+```text
+~/.codex/config.toml
+```
+
+
+```toml
+[mcp_servers.ontology_builder]
+command = "<native安装目录>/adapter/.venv/bin/ontology-builder-mcp-adapter"
+args = []
+startup_timeout_sec = 60
+
+[mcp_servers.ontology_builder.env]
+ONTOLOGY_STUDIO_WEB_BASE_URL = "https://ontology-studio.item.com"
+ONTOLOGY_STUDIO_API_BASE_URL = "https://ontology-studio.item.com"
+```
+
+注意：不要把 client code 写进这个配置文件。
+
+#### Claude Code / Kiro / Cursor / Claude Cowork
+
+这些客户端的 MCP 配置文件位置可能不同，但配置原则一样：
+
+```text
+使用 stdio MCP
+启动 ontology-builder-mcp-adapter
+设置 ONTOLOGY_STUDIO_WEB_BASE_URL
+设置 ONTOLOGY_STUDIO_API_BASE_URL
+不要配置 client code
+```
+
+后续安装器会自动处理不同客户端的配置差异。
+
+### 第 4 步：启动 AI 客户端
+
+进入建模工作目录：
+
+```bash
+cd "<建模工作目录>"
+```
+
+启动 Codex：
+
+```bash
+codex
+```
+
+或在这个目录中启动 Claude Code / Kiro / Cursor。
+
+启动后，AI 至少应该能看到这些 MCP 工具：
+
+```text
+builder_get_adapter_status
+builder_set_client_code
+builder_clear_client_code
+builder_get_session
+```
+
+联通成功后，还会通过 adapter 使用Studio prompts/resources 和本地 local tools。
+
+如果 AI 看不到这些工具，说明第 3 步 MCP 配置没有生效。
+
+### 第 5 步：获取 Studio client code
+
+在 AI 对话里输入：
+
+```text
+开始
+```
+
+AI 会打开浏览器，访问：
+
+```text
+${ONTOLOGY_STUDIO_WEB_BASE_URL}/client-code
+```
+
+你需要做：
+
+1. 如果页面要求登录，先登录 Studio。
+2. 登录后复制页面展示的 client code。
+3. 把 code 粘贴回 AI 对话。
+
+### 第 6 步：完成联通检查
+
+收到 code 后，AI 会调用：
+
+```text
+builder_set_client_code(code)
+builder_get_session()
+```
+
+成功后会看到类似结果：
+
+```json
+{
+  "ok": true,
+  "service": "ontology-builder-api",
+  "user": {
+    "user_id": "...",
+    "username": "...",
+    "tenant_id": "..."
+  },
+  "scope": ["builder_api"],
+  "expires_at": "...",
+  "via": "ontology-builder-local-adapter"
+}
+```
+
+到这里，当前阶段完成。
+
+---
+
+## 四、当前目录说明
+
+```text
+ontology-builder-native/
+  adapter/                         # 本地 stdio MCP adapter
+  installer/templates/AGENTS.md     # Codex 工作目录指令模板
+  installer/templates/CLAUDE.md     # Claude Code 工作目录指令模板
+  scripts/                          # adapter local tools 依赖的本地执行脚本
+  README.md                         # 使用说明
+```
+
+建模语义和模板不随 native 包分发，由 Studio Builder API 的 prompts/resources 运行时提供。
+
+---
+
+## 五、后续目标
+
+当前阶段只完成 client code 和 `builder_get_session` 联通。后续继续实现：
+
+- 一键安装器：用户选择建模工作目录后自动完成初始化。
+- 多客户端配置：Codex、Claude Code、Kiro、Cursor、Claude Cowork 等。
+- 自动安装器：用户选择建模工作目录后自动完成初始化和 MCP 配置。
+- 多客户端配置：Codex、Claude Code、Kiro、Cursor、Claude Cowork 等。
+- 本地工具模块化：把 `scripts/` 中的执行逻辑逐步收敛为 adapter 内部模块。
+
+## 六、MCP 语义与本地工具分工
+
+新架构下，AI 客户端只需要连接本地 adapter。adapter 负责两类事情：
+
+```text
+1. 代理 Studio Builder API 的 prompts/resources
+2. 在本机执行 local tools
+```
+
+语义层和模板由 Studio Builder API 在运行时提供，adapter 负责鉴权代理。native 包不在本地展开、复写或缓存这些内容。
+
+本地文件、本地 Neo4j、本地浏览器、Docker、Playwright、大文件处理必须走 adapter local tools，不上传到 Studio 后端执行。
+
+Studio prompts/resources 默认只运行时读取，不缓存到本地。只有当前项目产生的正式产物才写入建模工作目录。

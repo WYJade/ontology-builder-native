@@ -52,3 +52,9 @@ Thumbs.db
 
 # Runtime workspace artifacts
 ontology-work/
+.venv/
+adapter/.venv/
+__pycache__/
+*.egg-info/
+build/
+.pytest_cache/
