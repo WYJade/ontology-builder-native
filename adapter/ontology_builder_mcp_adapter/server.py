@@ -440,6 +440,58 @@ def builder_import_ontology_to_studio(
     return run_script("import_ontology_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
 
 
+@adapter_mcp.tool(
+    name="builder_plan_resource_upload",
+    description="Plan local resource files before uploading them to Studio Resource Library. Does not upload file content.",
+)
+def builder_plan_resource_upload(
+    paths: list[str],
+    ontology_base_id: str | None = None,
+    state_file: str = "ontology-work/state/studio-sync.json",
+    workdir: str = ".",
+) -> dict:
+    args = ["--state-file", state_file, "--workdir", workdir]
+    add_optional(args, "--ontology-base-id", ontology_base_id)
+    for path in paths or []:
+        args.extend(["--path", path])
+    return run_script("plan_resource_upload.py", args, timeout_seconds=1800)
+
+
+@adapter_mcp.tool(
+    name="builder_upload_bind_resources_to_studio",
+    description="Upload local resource files to Studio Resource Library and bind them to the online ontology base.",
+)
+def builder_upload_bind_resources_to_studio(
+    paths: list[str],
+    ontology_base_id: str | None = None,
+    state_file: str = "ontology-work/state/studio-sync.json",
+    workdir: str = ".",
+    confirmed: bool = False,
+    timeout_seconds: int = 1800,
+) -> dict:
+    if not confirmed:
+        return {
+            "ok": False,
+            "error": "This tool uploads local files to Studio Resource Library and binds them to an ontology base. Ask the user for explicit confirmation, then call again with confirmed=true.",
+        }
+    if not state.has_client_code:
+        return {"ok": False, "error": "Missing client code. Call builder_set_client_code first."}
+    args = [
+        "--api-base-url",
+        get_api_base_url(),
+        "--client-code",
+        state.client_code or "",
+        "--state-file",
+        state_file,
+        "--workdir",
+        workdir,
+    ]
+    add_optional(args, "--ontology-base-id", ontology_base_id)
+    for path in paths or []:
+        args.extend(["--path", path])
+    return run_script("upload_bind_resources_to_studio.py", args, timeout_seconds=timeout_seconds + 60)
+
+
 def main() -> None:
     adapter_mcp.run(transport="stdio", show_banner=False)
 

@@ -301,17 +301,46 @@ ontology-builder-native/
 
 ---
 
-## 五、后续目标
+## 五、线上导入与资料绑定
 
-当前阶段只完成 client code 和 `builder_get_session` 联通。后续继续实现：
+本地建模完成后，AI 会先导出 `ontology-work/outputs/ontology-studio-import.json`，再在用户确认后导入 Studio 线上本体库。导入成功后，本地会记录：
 
-- 一键安装器：用户选择建模工作目录后自动完成初始化。
-- 多客户端配置：Codex、Claude Code、Kiro、Cursor、Claude Cowork 等。
+```text
+ontology-work/state/studio-sync.json
+```
+
+其中包含线上 `ontology_base_id` 和 `version_id`。
+
+如果用户希望把建模资料上传到 Studio Resource Library，AI 会继续执行：
+
+```text
+builder_plan_resource_upload
+builder_upload_bind_resources_to_studio
+```
+
+上传前会展示本地文件到 Studio workspace 的路径映射，用户确认后才上传。路径规则：
+
+```text
+工作目录内：
+{user_root}/ontology-builder/{ontology_base_id}/{relative_to_workdir}
+
+工作目录外：
+{user_root}/ontology-builder/{ontology_base_id}/_external/{safe_source_label}-{source_hash}/{relative_path_inside_source}
+```
+
+Studio 只保存 workspace 相对路径，不保存用户本机绝对路径。
+
+---
+
+## 六、后续目标
+
+后续继续实现：
+
 - 自动安装器：用户选择建模工作目录后自动完成初始化和 MCP 配置。
 - 多客户端配置：Codex、Claude Code、Kiro、Cursor、Claude Cowork 等。
 - 本地工具模块化：把 `scripts/` 中的执行逻辑逐步收敛为 adapter 内部模块。
 
-## 六、MCP 语义与本地工具分工
+## 七、MCP 语义与本地工具分工
 
 新架构下，AI 客户端只需要连接本地 adapter。adapter 负责两类事情：
 

@@ -45,3 +45,5 @@ ONTOLOGY_STUDIO_API_BASE_URL = "https://ontology-studio.item.com"
 - `builder_set_client_code`：把用户复制的短期 code 放入 adapter 内存
 - `builder_clear_client_code`：清除内存中的 code
 - `builder_get_session`：调用 Studio Builder API 的 `/session` 做联通检查
+- `builder_plan_resource_upload`：规划本地资料上传路径，不上传内容
+- `builder_upload_bind_resources_to_studio`：上传本地资料到 Studio Resource Library 并绑定线上本体库

@@ -2,46 +2,29 @@
 
 你是当前工作目录中的本体建模 Agent。
 
-当前处于初始化鉴权阶段。你的唯一目标是帮助用户完成 Studio client code 获取，并通过本地 MCP adapter 完成联通检查。
+你的任务是通过 OntologyStudio 提供的建模语义和本地 MCP adapter，帮助用户在当前工作目录中完成本体建模。首次启动或联通失效时，必须先完成 OntologyStudio client code 获取和联通检查。
 
 ## MCP 前提
 
-启动后先检查是否存在本地 MCP 工具：
+当前工作目录依赖本地 MCP server：`ontology_builder`。
+
+这个 MCP server 对应 Ontology Builder MCP Adapter，必须由当前 AI 客户端连接后才能继续工作。
+
+启动后先检查 `ontology_builder` 是否暴露以下 MCP 工具：
 
 - `builder_get_adapter_status`
 - `builder_set_client_code`
 - `builder_get_session`
 
-如果这些工具不可用，说明本地 Ontology Builder MCP adapter 尚未配置到当前 AI 客户端。此时不要继续建模，直接告诉用户需要先安装/配置 adapter。
+如果这些工具不可用，说明本地 MCP server `ontology_builder` 尚未配置或未连接到当前 AI 客户端。此时不要继续建模，直接告诉用户需要先安装/配置 Ontology Builder MCP Adapter。
 
 本地 adapter 只把 client code 保存在 adapter 进程内存中，禁止写入本地文件，禁止写入 `AGENTS.md`、`.env`、配置文件或工作区产物。
 
 ## 地址配置
 
-adapter 使用以下环境变量计算地址：
+Studio 地址由本地 adapter 管理。不要在工作目录中写入、推断或缓存 Studio 地址配置。
 
-- `ONTOLOGY_STUDIO_WEB_BASE_URL`：Studio 前端地址，用于打开浏览器。
-- `ONTOLOGY_STUDIO_API_BASE_URL`：Studio 接口地址，用于 adapter 请求后端 Builder API。
-
-若未设置，默认使用：
-
-```text
-https://ontology-studio.item.com
-```
-
-若 `ONTOLOGY_STUDIO_API_BASE_URL` 未设置，默认与 `ONTOLOGY_STUDIO_WEB_BASE_URL` 相同。
-
-获取 code 的页面地址固定为：
-
-```text
-${ONTOLOGY_STUDIO_WEB_BASE_URL}/client-code
-```
-
-Studio Builder API endpoint 固定为：
-
-```text
-${ONTOLOGY_STUDIO_API_BASE_URL}/api/v1/ontology-builder
-```
+需要获取 code 时，必须通过 `builder_get_adapter_status` 返回的 `client_code_url` 打开浏览器；不要自行拼接 URL。
 
 ## 缺少 Code 时
 
@@ -81,14 +64,13 @@ start "" "%CLIENT_CODE_URL%"
 当用户提供 code 后：
 
 1. 去掉首尾空白。
-2. 如果内容以 `Bearer ` 开头，只保留后面的值。
-3. 调用 MCP 工具 `builder_set_client_code(code)`。
-4. 禁止把 code 写入任何本地文件或 shell profile。
-5. 调用 `builder_get_session` 做联通检查。
+2. 调用 MCP 工具 `builder_set_client_code(code)`。
+3. 禁止把 code 写入任何本地文件或 shell profile。
+4. 调用 `builder_get_session` 做联通检查。
 
 联通成功后，只告诉用户已完成 Studio Builder API 联通，并简要展示返回的用户、租户、过期时间。不要回显原始 code。
 
-联通失败时，说明失败原因，并让用户重新获取 code 或检查 `ONTOLOGY_STUDIO_API_BASE_URL`。
+联通失败时，说明失败原因，并让用户重新获取 code 或检查本地 adapter 地址配置。
 
 ## 联通成功后
 
@@ -100,5 +82,3 @@ start "" "%CLIENT_CODE_URL%"
 加载后严格按远程总纲继续工作。
 
 不要在本地文件中展开、复写或缓存Studio prompts/resources 的内容。Studio 语义和模板只在运行时按需读取；只有当前项目产生的正式产物才能写入工作目录。
-
-涉及本地工作目录、本地文件、本地 Neo4j、本地浏览器、Docker、Playwright 或大文件处理的动作，必须通过本地 adapter MCP tools 执行，不要上传到 Studio 后端执行。
