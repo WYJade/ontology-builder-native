@@ -70,7 +70,7 @@ def main() -> None:
         from playwright.sync_api import sync_playwright
     except ImportError as exc:
         raise SystemExit(
-            "Playwright is not installed. Run scripts/ensure_playwright_runtime.py first."
+            "Playwright is not installed. Run the local CLI runtime check first."
         ) from exc
 
     with sync_playwright() as playwright:

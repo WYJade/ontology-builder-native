@@ -20,22 +20,22 @@ def load_json(path: Path) -> dict[str, Any]:
 
 
 def normalize_classes(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    classmate = payload.get("classmate")
+    if isinstance(classmate, list):
+        return classmate
     classes = payload.get("classes")
     if isinstance(classes, list):
         return classes
-    legacy = payload.get("classmate")
-    if isinstance(legacy, list):
-        return legacy
     return []
 
 
 def normalize_relationships(payload: dict[str, Any]) -> list[dict[str, Any]]:
-    relationships = payload.get("relations")
+    relationships = payload.get("relationships")
     if isinstance(relationships, list):
         return relationships
-    legacy = payload.get("relationships")
-    if isinstance(legacy, list):
-        return legacy
+    relations = payload.get("relations")
+    if isinstance(relations, list):
+        return relations
     return []
 
 

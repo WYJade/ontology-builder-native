@@ -33,12 +33,14 @@ def ensure_object(value: Any, field_name: str) -> dict[str, Any]:
 
 
 def normalize_top_ontology(top_ontology: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(top_ontology.get("classmate"), list):
+        return normalize_classmate_top_ontology(top_ontology)
     if isinstance(top_ontology.get("classes"), list):
         return top_ontology
+    raise SystemExit("Expected canonical 'classmate' or legacy 'classes' to be a list.")
 
-    if not isinstance(top_ontology.get("classmate"), list):
-        raise SystemExit("Expected 'classes' or legacy 'classmate' to be a list.")
 
+def normalize_classmate_top_ontology(top_ontology: dict[str, Any]) -> dict[str, Any]:
     classes = []
     class_extra_property_schema: dict[str, dict[str, list[str]]] = {}
     class_name_aliases: dict[str, list[str]] = {}
@@ -97,15 +99,15 @@ def normalize_top_ontology(top_ontology: dict[str, Any]) -> dict[str, Any]:
         source = relation.get("source")
         target = relation.get("target")
         if not isinstance(source, str) or not source.strip():
-            raise SystemExit("Each legacy relationship requires a non-empty string 'source'.")
+            raise SystemExit("Each relationship requires a non-empty string 'source'.")
         if not isinstance(target, str) or not target.strip():
-            raise SystemExit("Each legacy relationship requires a non-empty string 'target'.")
+            raise SystemExit("Each relationship requires a non-empty string 'target'.")
         source_name = legacy_name_by_alias.get(source.strip())
         target_name = legacy_name_by_alias.get(target.strip())
         if not source_name:
-            raise SystemExit(f"Relationship source '{source}' is not declared in classmate[].name.")
+            raise SystemExit(f"Relationship source '{source}' is not declared in classmate[].id or classmate[].name.")
         if not target_name:
-            raise SystemExit(f"Relationship target '{target}' is not declared in classmate[].name.")
+            raise SystemExit(f"Relationship target '{target}' is not declared in classmate[].id or classmate[].name.")
         relation_types = ensure_list(
             relation.get("relationtype", []),
             f"relationships.{source_name}->{target_name}.relationtype",

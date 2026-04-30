@@ -54,7 +54,7 @@ def unwrap_response(payload: dict[str, Any]) -> object:
 def request_json(args: argparse.Namespace, path: str) -> object:
     code = client_code(args)
     if not code:
-        raise RuntimeError("Missing client code. Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.")
+        raise RuntimeError("Missing client code. Set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.")
     url = f"{builder_api_url(args)}{path}"
     request = urllib.request.Request(url, headers={"X-Ontology-Studio-Client-Code": code})
     try:
@@ -84,16 +84,19 @@ def add_repeated(command: list[str], flag: str, values: list[str] | None) -> Non
         command.extend([flag, str(value)])
 
 
-def run_script(script_name: str, script_args: list[str]) -> int:
+def run_script(script_name: str, script_args: list[str], env_extra: dict[str, str] | None = None) -> int:
     command = [sys.executable, str(script_path(script_name)), *script_args]
-    completed = subprocess.run(command, check=False)
+    env = os.environ.copy()
+    if env_extra:
+        env.update(env_extra)
+    completed = subprocess.run(command, check=False, env=env)
     return int(completed.returncode)
 
 
 def require_client_code(args: argparse.Namespace) -> str:
     code = client_code(args)
     if not code:
-        raise RuntimeError("Missing client code. Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE.")
+        raise RuntimeError("Missing client code. Set ONTOLOGY_STUDIO_CLIENT_CODE.")
     return code
 
 
@@ -105,7 +108,7 @@ def cmd_auth_status(args: argparse.Namespace) -> int:
                 "ok": False,
                 "client_code_set": False,
                 "client_code_url": f"{web_base_url(args)}/client-code",
-                "message": "Pass --client-code or set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.",
+                "message": "Set ONTOLOGY_STUDIO_CLIENT_CODE in the current command environment.",
             }
         )
     try:
@@ -149,6 +152,12 @@ def cmd_resource_get(args: argparse.Namespace) -> int:
 
 def cmd_top_compile(args: argparse.Namespace) -> int:
     return run_script("compile_top_constraints.py", ["--top", args.top, "--out", args.out])
+
+
+def cmd_top_validate(args: argparse.Namespace) -> int:
+    command = ["--top", args.top]
+    add_optional(command, "--report-json", args.report_json)
+    return run_script("validate_top_ontology.py", command)
 
 
 def cmd_top_render_review(args: argparse.Namespace) -> int:
@@ -217,11 +226,8 @@ def cmd_neo4j_export(args: argparse.Namespace) -> int:
     return run_script("neo4j_to_studio_import.py", command)
 
 
-def cmd_runtime_playwright(args: argparse.Namespace) -> int:
-    command: list[str] = []
-    if args.skip_browser_install:
-        command.append("--skip-browser-install")
-    return run_script("ensure_playwright_runtime.py", command)
+def cmd_runtime_check(args: argparse.Namespace) -> int:
+    return run_script("check_runtime_environment.py", ["--scope", args.scope])
 
 
 def cmd_sync_plan_import(args: argparse.Namespace) -> int:
@@ -232,11 +238,10 @@ def cmd_sync_plan_import(args: argparse.Namespace) -> int:
 
 
 def cmd_sync_import(args: argparse.Namespace) -> int:
+    code = require_client_code(args)
     command = [
         "--api-base-url",
         api_base_url(args),
-        "--client-code",
-        require_client_code(args),
         "--import-file",
         args.import_file,
         "--state-file",
@@ -248,7 +253,7 @@ def cmd_sync_import(args: argparse.Namespace) -> int:
     ]
     if args.wait:
         command.append("--wait")
-    return run_script("import_ontology_to_studio.py", command)
+    return run_script("import_ontology_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
 def cmd_resource_upload_plan(args: argparse.Namespace) -> int:
@@ -259,11 +264,10 @@ def cmd_resource_upload_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
+    code = require_client_code(args)
     command = [
         "--api-base-url",
         api_base_url(args),
-        "--client-code",
-        require_client_code(args),
         "--state-file",
         args.state_file,
         "--workdir",
@@ -271,7 +275,7 @@ def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
     ]
     add_optional(command, "--ontology-base-id", args.ontology_base_id)
     add_repeated(command, "--path", args.paths)
-    return run_script("upload_bind_resources_to_studio.py", command)
+    return run_script("upload_bind_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
 def common_parent() -> argparse.ArgumentParser:
@@ -284,30 +288,50 @@ def common_parent() -> argparse.ArgumentParser:
 
 def build_parser() -> argparse.ArgumentParser:
     common = common_parent()
-    parser = argparse.ArgumentParser(prog="ontology-builder", description="OntologyStudio local builder Python CLI.", parents=[common])
+    formatter = argparse.ArgumentDefaultsHelpFormatter
+    parser = argparse.ArgumentParser(
+        prog="ontology-builder",
+        description="OntologyStudio local builder Python CLI. Run subcommands with --help for exact usage.",
+        parents=[common],
+        formatter_class=formatter,
+    )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    auth = subparsers.add_parser("auth", help="OntologyStudio client code helpers.")
+    auth = subparsers.add_parser("auth", help="OntologyStudio client code helpers.", formatter_class=formatter)
     auth_subparsers = auth.add_subparsers(dest="auth_command", required=True)
     auth_subparsers.add_parser("status", help="Check client code and Studio connectivity.").set_defaults(func=cmd_auth_status)
     auth_subparsers.add_parser("code-url", help="Print the OntologyStudio client code page URL.").set_defaults(func=cmd_auth_code_url)
 
-    prompt = subparsers.add_parser("prompt", help="Read OntologyStudio builder prompts.")
+    prompt = subparsers.add_parser("prompt", help="Read OntologyStudio builder prompts.", formatter_class=formatter)
     prompt_subparsers = prompt.add_subparsers(dest="prompt_command", required=True)
     prompt_get = prompt_subparsers.add_parser("get", help="Fetch a builder prompt by name.")
     prompt_get.add_argument("name")
     prompt_get.add_argument("--json", action="store_true")
     prompt_get.set_defaults(func=cmd_prompt_get)
 
-    resource = subparsers.add_parser("resource", help="Read OntologyStudio builder resources.")
+    resource = subparsers.add_parser("resource", help="Read OntologyStudio builder resources.", formatter_class=formatter)
     resource_subparsers = resource.add_subparsers(dest="resource_command", required=True)
     resource_get = resource_subparsers.add_parser("get", help="Fetch a builder resource by key or URI.")
     resource_get.add_argument("key")
     resource_get.add_argument("--json", action="store_true")
     resource_get.set_defaults(func=cmd_resource_get)
 
-    top = subparsers.add_parser("top", help="Top ontology local commands.")
+    top = subparsers.add_parser("top", help="Top ontology local commands.", formatter_class=formatter)
     top_subparsers = top.add_subparsers(dest="top_command", required=True)
+    top_validate = top_subparsers.add_parser(
+        "validate",
+        help="Validate top ontology JSON against the OntologyStudio/codex-api save contract.",
+        description=(
+            "Validate top ontology JSON before review or import. The contract matches "
+            "OntologyStudio/codex-api content_json save rules: root keys must be classmate "
+            "and relationships, class ids are required, and relationship endpoints must "
+            "reference class ids."
+        ),
+        formatter_class=formatter,
+    )
+    top_validate.add_argument("--top", required=True, help="Path to top ontology JSON.")
+    top_validate.add_argument("--report-json", help="Optional path to write validation report JSON.")
+    top_validate.set_defaults(func=cmd_top_validate)
     top_compile = top_subparsers.add_parser("compile-constraints")
     top_compile.add_argument("--top", required=True)
     top_compile.add_argument("--out", required=True)
@@ -317,7 +341,7 @@ def build_parser() -> argparse.ArgumentParser:
     top_render.add_argument("--out", required=True)
     top_render.set_defaults(func=cmd_top_render_review)
 
-    business = subparsers.add_parser("business", help="Business ontology local commands.")
+    business = subparsers.add_parser("business", help="Business ontology local commands.", formatter_class=formatter)
     business_subparsers = business.add_subparsers(dest="business_command", required=True)
     business_validate = business_subparsers.add_parser("validate-file")
     business_validate.add_argument("--top", required=True)
@@ -327,9 +351,9 @@ def build_parser() -> argparse.ArgumentParser:
     business_validate.add_argument("--process-name")
     business_validate.set_defaults(func=cmd_business_validate_file)
 
-    neo4j = subparsers.add_parser("neo4j", help="Neo4j local commands.")
+    neo4j = subparsers.add_parser("neo4j", help="Neo4j local commands.", formatter_class=formatter)
     neo4j_subparsers = neo4j.add_subparsers(dest="neo4j_command", required=True)
-    neo4j_validate = neo4j_subparsers.add_parser("validate")
+    neo4j_validate = neo4j_subparsers.add_parser("validate", help="Validate a local Neo4j business graph against a top ontology.")
     neo4j_validate.add_argument("--top", required=True)
     neo4j_validate.add_argument("--uri", required=True)
     neo4j_validate.add_argument("--user", required=True)
@@ -340,13 +364,13 @@ def build_parser() -> argparse.ArgumentParser:
     neo4j_validate.add_argument("--process-name")
     neo4j_validate.add_argument("--sample-limit", type=int)
     neo4j_validate.set_defaults(func=cmd_neo4j_validate)
-    neo4j_query = neo4j_subparsers.add_parser("preview-query")
+    neo4j_query = neo4j_subparsers.add_parser("preview-query", help="Generate a read-only Cypher preview query.")
     neo4j_query.add_argument("--top", required=True)
     neo4j_query.add_argument("--business")
     neo4j_query.add_argument("--intent", default="查看当前插入数据")
     neo4j_query.add_argument("--limit", type=int, default=100)
     neo4j_query.set_defaults(func=cmd_neo4j_preview_query)
-    neo4j_browser = neo4j_subparsers.add_parser("preview-browser")
+    neo4j_browser = neo4j_subparsers.add_parser("preview-browser", help="Open Neo4j Browser and run a read-only Cypher query.")
     neo4j_browser.add_argument("--browser-url", required=True)
     neo4j_browser.add_argument("--cypher", required=True)
     neo4j_browser.add_argument("--bolt-uri")
@@ -354,7 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
     neo4j_browser.add_argument("--password")
     neo4j_browser.add_argument("--headless", action="store_true")
     neo4j_browser.set_defaults(func=cmd_neo4j_preview_browser)
-    neo4j_export = neo4j_subparsers.add_parser("export-import-json")
+    neo4j_export = neo4j_subparsers.add_parser("export-import-json", help="Export Neo4j data plus top ontology JSON to an OntologyStudio import package.")
     neo4j_export.add_argument("--top-json", required=True)
     neo4j_export.add_argument("--uri", required=True)
     neo4j_export.add_argument("--user", required=True)
@@ -369,13 +393,25 @@ def build_parser() -> argparse.ArgumentParser:
     neo4j_export.add_argument("--strict", action="store_true")
     neo4j_export.set_defaults(func=cmd_neo4j_export)
 
-    runtime = subparsers.add_parser("runtime", help="Local runtime checks.")
+    runtime = subparsers.add_parser("runtime", help="Local runtime checks.", formatter_class=formatter)
     runtime_subparsers = runtime.add_subparsers(dest="runtime_command", required=True)
-    runtime_playwright = runtime_subparsers.add_parser("playwright")
-    runtime_playwright.add_argument("--skip-browser-install", action="store_true")
-    runtime_playwright.set_defaults(func=cmd_runtime_playwright)
-
-    sync = subparsers.add_parser("sync", help="OntologyStudio online sync commands.")
+    runtime_check = runtime_subparsers.add_parser(
+        "check",
+        help="Check local runtime dependencies without installing them.",
+        description=(
+            "Check local runtime dependencies only. This command never installs packages, "
+            "pulls Docker images, or changes the machine."
+        ),
+        formatter_class=formatter,
+    )
+    runtime_check.add_argument(
+        "--scope",
+        choices=("python", "neo4j", "browser", "all"),
+        default="all",
+        help="Dependency group: python only; neo4j checks Docker, Neo4j driver, and neo4j:2026.02.2 image; browser checks Playwright and Chromium.",
+    )
+    runtime_check.set_defaults(func=cmd_runtime_check)
+    sync = subparsers.add_parser("sync", help="OntologyStudio online sync commands.", formatter_class=formatter)
     sync_subparsers = sync.add_subparsers(dest="sync_command", required=True)
     sync_plan = sync_subparsers.add_parser("plan-import")
     sync_plan.add_argument("--import-file", required=True)
@@ -389,7 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync_import.add_argument("--poll-interval", type=float, default=2.0)
     sync_import.set_defaults(func=cmd_sync_import)
 
-    upload = subparsers.add_parser("resource-upload", help="Resource Library upload commands.")
+    upload = subparsers.add_parser("resource-upload", help="Resource Library upload commands.", formatter_class=formatter)
     upload_subparsers = upload.add_subparsers(dest="upload_command", required=True)
     upload_plan = upload_subparsers.add_parser("plan")
     upload_plan.add_argument("--path", action="append", dest="paths", default=[])

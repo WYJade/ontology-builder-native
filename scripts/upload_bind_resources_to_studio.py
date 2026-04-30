@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from studio_sync_common import (
 def main() -> int:
     parser = argparse.ArgumentParser(description="Upload local resource files to Studio and bind them to an ontology base.")
     parser.add_argument("--api-base-url", required=True)
-    parser.add_argument("--client-code", required=True)
+    parser.add_argument("--client-code", default=None, help="Deprecated. Prefer ONTOLOGY_STUDIO_CLIENT_CODE.")
     parser.add_argument("--path", action="append", dest="paths", default=[], help="Local file or directory path. Repeatable.")
     parser.add_argument("--ontology-base-id", default=None)
     parser.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
@@ -34,7 +35,10 @@ def main() -> int:
             raise ValueError("No resource files found to upload")
 
         api_base_url = normalize_api_base_url(args.api_base_url)
-        headers = {"X-Ontology-Studio-Client-Code": args.client_code}
+        client_code = (args.client_code or os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+        if not client_code:
+            raise RuntimeError("Missing ONTOLOGY_STUDIO_CLIENT_CODE.")
+        headers = {"X-Ontology-Studio-Client-Code": client_code}
         manifest = build_upload_manifest(files)
         multipart_files = []
         handles = []

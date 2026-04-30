@@ -10,7 +10,6 @@
 2. 以本文档 `START.md` 所在目录作为 `NATIVE_ROOT`。
 3. 如果当前 AI 客户端无法知道本文档的文件路径，先询问用户 `ontology-builder-native` 的下载/解压目录，并把该目录作为 `NATIVE_ROOT`。
 4. 后续所有路径都从 `NATIVE_ROOT` 计算，不要根据当前 shell 目录猜测。
-5. 不要创建 `ontology-work`。真正建模开始后，工作产物会自然生成。
 
 ## 1. 验证 Native 根目录
 
@@ -28,7 +27,7 @@ ontologies/
 
 ## 2. 检查 Python
 
-运行以下命令之一：
+运行以下命令，选择第一个可用且版本满足要求的命令作为 `PYTHON_BIN`：
 
 ```bash
 python3 --version
@@ -42,13 +41,13 @@ python --version
 macOS / Linux：
 
 ```bash
-python "$NATIVE_ROOT/bin/ontology-builder.py" --help
+"$PYTHON_BIN" "$NATIVE_ROOT/bin/ontology-builder.py" --help
 ```
 
 Windows PowerShell：
 
 ```powershell
-python "$NATIVE_ROOT\bin\ontology-builder.py" --help
+& $PYTHON_BIN "$NATIVE_ROOT\bin\ontology-builder.py" --help
 ```
 
 如果 Python CLI 不可用，停止初始化并报告错误。
@@ -85,6 +84,8 @@ NATIVE_ROOT/installer/templates/CLAUDE.md
 ```
 
 不要创建 `ontology-work`。
+
+不要在初始化阶段主动准备 Docker、Neo4j、Playwright 或 Chromium；这些环境只在正式建模进入对应场景时按需检查和处理。
 
 ## 5. 完成后告诉用户
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def _task_done(task: dict) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Upload a local OntologyStudio import JSON and wait for import.")
     parser.add_argument("--api-base-url", required=True)
-    parser.add_argument("--client-code", required=True)
+    parser.add_argument("--client-code", default=None, help="Deprecated. Prefer ONTOLOGY_STUDIO_CLIENT_CODE.")
     parser.add_argument("--import-file", required=True)
     parser.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     parser.add_argument("--wait", action="store_true", default=False)
@@ -31,7 +32,11 @@ def main() -> int:
         return 1
 
     api_base_url = normalize_api_base_url(args.api_base_url)
-    headers = {"X-Ontology-Studio-Client-Code": args.client_code}
+    client_code = (args.client_code or os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+    if not client_code:
+        print(json.dumps({"ok": False, "error": "Missing ONTOLOGY_STUDIO_CLIENT_CODE."}, ensure_ascii=False))
+        return 1
+    headers = {"X-Ontology-Studio-Client-Code": client_code}
 
     try:
         with httpx.Client(timeout=1800.0) as client:

@@ -12,9 +12,11 @@
 ../../bin/ontology-builder.py
 ```
 
+以下命令中的 `python` 表示当前机器可用的 Python 3.10+ 命令；如果本机只有 `python3`，则使用 `python3`。
+
 不要使用全局 `ontology-builder`，不要自行查找其它 native 路径。
 
-## 启动检查
+## 平台联通
 
 开始工作前，先运行：
 
@@ -27,12 +29,12 @@ python ../../bin/ontology-builder.py auth status
 1. 运行 `python ../../bin/ontology-builder.py auth code-url` 获取 code 页面地址。
 2. 打开该地址，让用户登录 OntologyStudio 并复制 client code。
 3. 用户提供 code 后，不要写入任何本地文件、`.env` 或 shell profile。
-4. 后续需要访问 OntologyStudio 平台的 Python CLI 命令，优先通过 `--client-code` 参数传入；也可使用当前命令环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`。
+4. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量，不要在命令参数、工作笔记、产物文件或对用户输出中展示原始 code。
 
 示例：
 
 ```bash
-python ../../bin/ontology-builder.py --client-code '<用户提供的code>' auth status
+python ../../bin/ontology-builder.py auth status
 ```
 
 不要回显原始 code。
@@ -45,12 +47,10 @@ python ../../bin/ontology-builder.py --client-code '<用户提供的code>' auth 
 python ../../bin/ontology-builder.py prompt get builder_bootstrap
 ```
 
-如果尚未通过当前命令环境变量传入 code，则使用：
-
-```bash
-python ../../bin/ontology-builder.py --client-code '<用户提供的code>' prompt get builder_bootstrap
-```
+如果尚未通过当前命令环境变量传入 code，则先回到“平台联通”步骤获取 code，并将其放入当前命令会话的 `ONTOLOGY_STUDIO_CLIENT_CODE` 环境变量后再加载总纲。
 
 加载后严格按远程总纲继续工作。
+
+不要在启动阶段主动准备 Docker、Neo4j、Playwright 或 Chromium；这些环境只在远程总纲进入对应场景时按需检查和处理。
 
 不要在本地文件中展开、复写或缓存 OntologyStudio prompts/resources 的内容。OntologyStudio 语义和模板只在运行时按需读取；只有当前项目产生的正式产物才能写入工作目录。
