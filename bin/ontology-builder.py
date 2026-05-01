@@ -20,6 +20,10 @@ NATIVE_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = NATIVE_ROOT / "scripts"
 
 
+class HelpFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescriptionHelpFormatter):
+    pass
+
+
 def _base_url(name: str, fallback: str | None = None, override: str | None = None) -> str:
     value = override or os.environ.get(name) or fallback or DEFAULT_STUDIO_BASE_URL
     return value.strip().rstrip("/")
@@ -331,7 +335,7 @@ def common_parent() -> argparse.ArgumentParser:
 
 def build_parser() -> argparse.ArgumentParser:
     common = common_parent()
-    formatter = argparse.ArgumentDefaultsHelpFormatter
+    formatter = HelpFormatter
     parser = argparse.ArgumentParser(
         prog="ontology-builder",
         description="OntologyStudio local builder Python CLI. Run subcommands with --help for exact usage.",
@@ -444,6 +448,12 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Check local runtime dependencies only. This command never installs packages, "
             "pulls Docker images, or changes the machine."
+        ),
+        epilog=(
+            "Valid --scope values: python, neo4j, browser, all.\n"
+            "Examples:\n"
+            "  python ../../bin/ontology-builder.py runtime check --scope neo4j\n"
+            "  python ../../bin/ontology-builder.py runtime check --scope browser"
         ),
         formatter_class=formatter,
     )
