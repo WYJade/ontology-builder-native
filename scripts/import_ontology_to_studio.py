@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import time
+import webbrowser
 from pathlib import Path
 
 import httpx
@@ -15,9 +16,29 @@ def _task_done(task: dict) -> bool:
     return str(task.get("status") or "").lower() in {"succeeded", "failed"}
 
 
+def _normalize_web_base_url(value: str) -> str:
+    text = str(value or "").strip().rstrip("/")
+    if not text:
+        raise ValueError("web base url is required")
+    return text
+
+
+def _ontology_detail_url(web_base_url: str, ontology_base_id: str) -> str:
+    return f"{_normalize_web_base_url(web_base_url)}/ontology/{ontology_base_id}"
+
+
+def _open_url(url: str) -> dict[str, object]:
+    try:
+        opened = webbrowser.open(url, new=2)
+    except Exception as exc:
+        return {"opened": False, "open_error": str(exc)}
+    return {"opened": bool(opened)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Upload a local OntologyStudio import JSON and wait for import.")
     parser.add_argument("--api-base-url", required=True)
+    parser.add_argument("--web-base-url", required=True)
     parser.add_argument("--import-file", required=True)
     parser.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     parser.add_argument("--wait", action="store_true", default=False)
@@ -65,21 +86,44 @@ def main() -> int:
                     poll.raise_for_status()
                     task = unwrap_response(poll.json())
 
+            ok = str(task.get("status") or "").lower() != "failed"
+            ontology_base_id = str(task.get("new_ontology_base_id") or "").strip()
+            ontology_detail = None
+            if ok and ontology_base_id:
+                detail_url = _ontology_detail_url(args.web_base_url, ontology_base_id)
+                ontology_detail = {
+                    "url": detail_url,
+                    **_open_url(detail_url),
+                }
+
             state_patch = {
                 "studio_import": {
                     "task": task,
                     "import_file": str(import_file),
+                    **({"ontology_detail": ontology_detail} if ontology_detail else {}),
                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 }
             }
-            if task.get("new_ontology_base_id"):
-                state_patch["ontology_base_id"] = str(task.get("new_ontology_base_id"))
+            if ontology_base_id:
+                state_patch["ontology_base_id"] = ontology_base_id
+            if ontology_detail:
+                state_patch["ontology_detail_url"] = ontology_detail["url"]
             if task.get("new_version_id"):
                 state_patch["version_id"] = str(task.get("new_version_id"))
             state = write_state(args.state_file, state_patch)
 
-            ok = str(task.get("status") or "").lower() != "failed"
-            print(json.dumps({"ok": ok, "task": task, "state_file": args.state_file, "state": state}, ensure_ascii=False))
+            print(
+                json.dumps(
+                    {
+                        "ok": ok,
+                        "task": task,
+                        **({"ontology_detail": ontology_detail} if ontology_detail else {}),
+                        "state_file": args.state_file,
+                        "state": state,
+                    },
+                    ensure_ascii=False,
+                )
+            )
             return 0 if ok else 1
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))

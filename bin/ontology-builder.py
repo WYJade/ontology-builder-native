@@ -248,6 +248,8 @@ def cmd_sync_import(args: argparse.Namespace) -> int:
     command = [
         "--api-base-url",
         api_base_url(args),
+        "--web-base-url",
+        web_base_url(args),
         "--import-file",
         args.import_file,
         "--state-file",
