@@ -12,7 +12,6 @@ from studio_sync_common import (
     latest_uploaded_files,
     normalize_api_base_url,
     read_state,
-    reject_client_code_argv,
     resolve_ontology_base_id,
     unwrap_response,
     write_state,
@@ -20,7 +19,6 @@ from studio_sync_common import (
 
 
 def main() -> int:
-    reject_client_code_argv()
     parser = argparse.ArgumentParser(description="Bind uploaded Studio workspace resources to an ontology base.")
     parser.add_argument("--api-base-url", required=True)
     parser.add_argument("--ontology-base-id", default=None)

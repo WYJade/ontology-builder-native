@@ -40,16 +40,6 @@ def client_code(args: argparse.Namespace | None = None) -> str:
     return (os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
 
 
-def reject_client_code_argv(argv: list[str] | None = None) -> None:
-    values = sys.argv[1:] if argv is None else argv
-    if any(item == "--client-code" or item.startswith("--client-code=") for item in values):
-        print(
-            "error: --client-code is not supported. Set ONTOLOGY_STUDIO_CLIENT_CODE in the command environment.",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
-
-
 def print_json(payload: dict[str, Any]) -> int:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0 if payload.get("ok") else 1
@@ -485,7 +475,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    reject_client_code_argv()
     parser = build_parser()
     args = parser.parse_args()
     try:

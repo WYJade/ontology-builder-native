@@ -13,7 +13,6 @@ from studio_sync_common import (
     collect_resource_files,
     normalize_api_base_url,
     read_state,
-    reject_client_code_argv,
     resolve_ontology_base_id,
     unwrap_response,
     write_state,
@@ -21,7 +20,6 @@ from studio_sync_common import (
 
 
 def main() -> int:
-    reject_client_code_argv()
     parser = argparse.ArgumentParser(description="Upload local resource files to Studio and bind them to an ontology base.")
     parser.add_argument("--api-base-url", required=True)
     parser.add_argument("--path", action="append", dest="paths", default=[], help="Local file or directory path. Repeatable.")

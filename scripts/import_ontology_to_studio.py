@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from studio_sync_common import normalize_api_base_url, reject_client_code_argv, unwrap_response, write_state
+from studio_sync_common import normalize_api_base_url, unwrap_response, write_state
 
 
 def _task_done(task: dict) -> bool:
@@ -16,7 +16,6 @@ def _task_done(task: dict) -> bool:
 
 
 def main() -> int:
-    reject_client_code_argv()
     parser = argparse.ArgumentParser(description="Upload a local OntologyStudio import JSON and wait for import.")
     parser.add_argument("--api-base-url", required=True)
     parser.add_argument("--import-file", required=True)

@@ -29,7 +29,7 @@ python ../../bin/ontology-builder.py auth status
 1. 运行 `python ../../bin/ontology-builder.py auth code-url` 获取 code 页面地址。
 2. 打开该地址，让用户登录 OntologyStudio 并复制 client code。
 3. 用户提供 code 后，不要写入任何本地文件、`.env` 或 shell profile。
-4. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量；禁止使用 `--client-code` 参数，禁止在工作笔记、产物文件或对用户输出中展示原始 code。
+4. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量；禁止在工作笔记、产物文件或对用户输出中展示原始 code。
 
 示例：
 

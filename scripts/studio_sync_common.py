@@ -4,19 +4,8 @@ import hashlib
 import json
 import mimetypes
 import re
-import sys
 from pathlib import Path
 from typing import Any
-
-
-def reject_client_code_argv(argv: list[str] | None = None) -> None:
-    values = sys.argv[1:] if argv is None else argv
-    if any(item == "--client-code" or item.startswith("--client-code=") for item in values):
-        print(
-            "error: --client-code is not supported. Set ONTOLOGY_STUDIO_CLIENT_CODE in the command environment.",
-            file=sys.stderr,
-        )
-        raise SystemExit(2)
 
 
 def normalize_api_base_url(value: str) -> str:
