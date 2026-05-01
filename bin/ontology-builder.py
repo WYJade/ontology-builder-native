@@ -89,6 +89,26 @@ def add_repeated(command: list[str], flag: str, values: list[str] | None) -> Non
         command.extend([flag, str(value)])
 
 
+def load_markdown_state(path: str | Path) -> dict[str, str]:
+    state_path = Path(path)
+    if not state_path.is_file():
+        return {}
+
+    values: dict[str, str] = {}
+    for raw_line in state_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line.startswith("- "):
+            line = line[2:].strip()
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        key = key.strip()
+        value = value.strip().strip("`")
+        if key and value:
+            values[key] = value
+    return values
+
+
 def run_script(script_name: str, script_args: list[str], env_extra: dict[str, str] | None = None) -> int:
     command = [sys.executable, str(script_path(script_name)), *script_args]
     env = os.environ.copy()
@@ -198,10 +218,26 @@ def cmd_neo4j_preview_query(args: argparse.Namespace) -> int:
 
 
 def cmd_neo4j_preview_browser(args: argparse.Namespace) -> int:
-    command = ["--browser-url", args.browser_url, "--cypher", args.cypher]
-    add_optional(command, "--bolt-uri", args.bolt_uri)
-    add_optional(command, "--username", args.username)
-    add_optional(command, "--password", args.password)
+    state = load_markdown_state(args.state_file)
+    browser_url = args.browser_url or state.get("browser_url")
+    cypher = args.cypher or state.get("recommended_query")
+    if not browser_url or not cypher:
+        return print_json(
+            {
+                "ok": False,
+                "error": "Missing Neo4j Browser preview input.",
+                "required": {
+                    "browser_url": "Pass --browser-url or set browser_url in ontology-work/state/state.md.",
+                    "cypher": "Pass --cypher or set recommended_query in ontology-work/state/state.md.",
+                },
+                "state_file": args.state_file,
+            }
+        )
+
+    command = ["--browser-url", browser_url, "--cypher", cypher]
+    add_optional(command, "--bolt-uri", args.bolt_uri or state.get("bolt_uri"))
+    add_optional(command, "--username", args.username or state.get("username"))
+    add_optional(command, "--password", args.password or state.get("password"))
     if args.headless:
         command.append("--headless")
     return run_script("preview_neo4j_browser.py", command)
@@ -417,9 +453,24 @@ def build_parser() -> argparse.ArgumentParser:
     neo4j_query.add_argument("--intent", default="查看当前插入数据")
     neo4j_query.add_argument("--limit", type=int, default=100)
     neo4j_query.set_defaults(func=cmd_neo4j_preview_query)
-    neo4j_browser = neo4j_subparsers.add_parser("preview-browser", help="Open Neo4j Browser and run a read-only Cypher query.")
-    neo4j_browser.add_argument("--browser-url", required=True)
-    neo4j_browser.add_argument("--cypher", required=True)
+    neo4j_browser = neo4j_subparsers.add_parser(
+        "preview-browser",
+        help="Open Neo4j Browser and run a read-only Cypher query.",
+        description=(
+            "Open Neo4j Browser with Playwright and execute a read-only Cypher query. "
+            "When --browser-url or --cypher is omitted, the command reads browser_url "
+            "and recommended_query from ontology-work/state/state.md."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  python ../../bin/ontology-builder.py neo4j preview-browser\n"
+            "  python ../../bin/ontology-builder.py neo4j preview-browser --browser-url http://localhost:7475 --cypher \"MATCH (n) RETURN n LIMIT 100\""
+        ),
+        formatter_class=formatter,
+    )
+    neo4j_browser.add_argument("--browser-url")
+    neo4j_browser.add_argument("--cypher")
+    neo4j_browser.add_argument("--state-file", default="ontology-work/state/state.md")
     neo4j_browser.add_argument("--bolt-uri")
     neo4j_browser.add_argument("--username")
     neo4j_browser.add_argument("--password")
