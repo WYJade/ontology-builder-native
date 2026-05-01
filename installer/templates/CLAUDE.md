@@ -26,10 +26,11 @@ python ../../bin/ontology-builder.py auth status
 
 如果返回缺少 `ONTOLOGY_STUDIO_CLIENT_CODE`：
 
-1. 运行 `python ../../bin/ontology-builder.py auth code-url` 获取 code 页面地址。
-2. 打开该地址，让用户登录 OntologyStudio 并复制 client code。
-3. 用户提供 code 后，不要写入任何本地文件、`.env` 或 shell profile。
-4. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量；禁止在工作笔记、产物文件或对用户输出中展示原始 code。
+1. 运行 `python ../../bin/ontology-builder.py auth code-url`，必须让命令主动打开 code 页面；命令也会返回页面地址。
+2. 如果返回结果显示浏览器未成功打开，再把返回的 `client_code_url` 展示给用户手动打开。
+3. 让用户登录 OntologyStudio 并复制 client code。
+4. 用户提供 code 后，不要写入任何本地文件、`.env` 或 shell profile。
+5. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量；禁止在工作笔记、产物文件或对用户输出中展示原始 code。
 
 示例：
 

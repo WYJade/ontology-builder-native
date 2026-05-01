@@ -9,6 +9,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -119,7 +120,12 @@ def cmd_auth_status(args: argparse.Namespace) -> int:
 
 
 def cmd_auth_code_url(args: argparse.Namespace) -> int:
-    return print_json({"ok": True, "client_code_url": f"{web_base_url(args)}/client-code"})
+    url = f"{web_base_url(args)}/client-code"
+    try:
+        opened = webbrowser.open(url, new=2)
+    except Exception as exc:
+        return print_json({"ok": True, "client_code_url": url, "opened": False, "open_error": str(exc)})
+    return print_json({"ok": True, "client_code_url": url, "opened": bool(opened)})
 
 
 def cmd_prompt_get(args: argparse.Namespace) -> int:
@@ -288,20 +294,22 @@ def cmd_resource_bind(args: argparse.Namespace) -> int:
     return run_script("bind_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
-def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
+def cmd_resource_apply(args: argparse.Namespace) -> int:
     code = require_client_code(args)
-    upload_command = [
-        "--api-base-url",
-        api_base_url(args),
-        "--state-file",
-        args.state_file,
-        "--workdir",
-        args.workdir,
-    ]
-    add_repeated(upload_command, "--path", args.paths)
-    upload_code = run_script("upload_resources_to_studio.py", upload_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
-    if upload_code != 0:
-        return upload_code
+    if args.paths:
+        upload_command = [
+            "--api-base-url",
+            api_base_url(args),
+            "--state-file",
+            args.state_file,
+            "--workdir",
+            args.workdir,
+        ]
+        add_repeated(upload_command, "--path", args.paths)
+        upload_code = run_script("upload_resources_to_studio.py", upload_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+        if upload_code != 0:
+            return upload_code
+
     bind_command = [
         "--api-base-url",
         api_base_url(args),
@@ -333,7 +341,7 @@ def build_parser() -> argparse.ArgumentParser:
     auth = subparsers.add_parser("auth", help="OntologyStudio client code helpers.", formatter_class=formatter)
     auth_subparsers = auth.add_subparsers(dest="auth_command", required=True)
     auth_subparsers.add_parser("status", help="Check client code and Studio connectivity.").set_defaults(func=cmd_auth_status)
-    auth_subparsers.add_parser("code-url", help="Print the OntologyStudio client code page URL.").set_defaults(func=cmd_auth_code_url)
+    auth_subparsers.add_parser("code-url", help="Open and print the OntologyStudio client code page URL.").set_defaults(func=cmd_auth_code_url)
 
     prompt = subparsers.add_parser("prompt", help="Read OntologyStudio builder prompts.", formatter_class=formatter)
     prompt_subparsers = prompt.add_subparsers(dest="prompt_command", required=True)
@@ -474,12 +482,15 @@ def build_parser() -> argparse.ArgumentParser:
     bind.add_argument("--ontology-base-id")
     bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     bind.set_defaults(func=cmd_resource_bind)
-    upload_bind = upload_subparsers.add_parser("upload-bind", help="Deprecated compatibility command: upload and bind in one step.")
-    upload_bind.add_argument("--path", action="append", dest="paths", default=[])
-    upload_bind.add_argument("--ontology-base-id")
-    upload_bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
-    upload_bind.add_argument("--workdir", default=".")
-    upload_bind.set_defaults(func=cmd_resource_upload_bind)
+    apply = upload_subparsers.add_parser(
+        "apply",
+        help="Upload local resources when --path is provided, then bind the latest uploaded resources to an ontology base.",
+    )
+    apply.add_argument("--path", action="append", dest="paths", default=[])
+    apply.add_argument("--ontology-base-id")
+    apply.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    apply.add_argument("--workdir", default=".")
+    apply.set_defaults(func=cmd_resource_apply)
     return parser
 
 

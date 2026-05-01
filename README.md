@@ -16,12 +16,28 @@ START.md
 
 ### 方式二：手动初始化
 
-打开 `START.md`，按其中步骤检查环境并创建本体库工作目录。
-
-初始化完成后，退出当前 AI 会话，进入生成的本体库目录，再重新启动 Codex、Claude Code 或其它本机 AI 客户端。
+在当前目录下创建本体库工作目录，并放入本机 AI 客户端需要读取的项目指令文件。
 
 ```bash
-cd ontologies/<本体库目录名>
+mkdir -p ./ontologies/<本体库目录名>
+```
+
+如果使用 Codex：
+
+```bash
+cp ./installer/templates/AGENTS.md ./ontologies/<本体库目录名>/AGENTS.md
+```
+
+如果使用 Claude Code：
+
+```bash
+cp ./installer/templates/CLAUDE.md ./ontologies/<本体库目录名>/CLAUDE.md
+```
+
+然后退出当前 AI 会话，进入本体库工作目录，再重新启动对应的本机 AI 客户端。
+
+```bash
+cd ./ontologies/<本体库目录名>
 codex
 ```
 

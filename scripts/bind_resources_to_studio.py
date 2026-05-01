@@ -29,7 +29,7 @@ def main() -> int:
         ontology_base_id = resolve_ontology_base_id(args.ontology_base_id, args.state_file)
         selected_resources = latest_selected_resources(args.state_file)
         if not selected_resources:
-            raise ValueError("No uploaded resources found in state. Run resource-upload upload first.")
+            raise ValueError("No uploaded resources found in state. Run resource-upload apply --path <local file or directory> first.")
 
         api_base_url = normalize_api_base_url(args.api_base_url)
         client_code = (os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
