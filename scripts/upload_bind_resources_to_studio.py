@@ -8,14 +8,7 @@ from pathlib import Path
 
 import httpx
 
-from studio_sync_common import (
-    build_upload_manifest,
-    collect_resource_files,
-    normalize_api_base_url,
-    resolve_ontology_base_id,
-    unwrap_response,
-    write_state,
-)
+from studio_sync_common import build_upload_manifest, collect_resource_files, normalize_api_base_url, read_state, resolve_ontology_base_id, unwrap_response, write_state
 
 
 def main() -> int:
@@ -57,35 +50,55 @@ def main() -> int:
                     )
                 )
             with httpx.Client(timeout=1800.0) as client:
-                response = client.post(
-                    f"{api_base_url}/api/v1/ontology-builder/resources/upload-bind",
+                upload_response = client.post(
+                    f"{api_base_url}/api/v1/ontology-builder/resources/upload",
                     headers=headers,
-                    data={
-                        "ontology_base_id": str(ontology_base_id),
-                        "manifest_json": json.dumps({"files": manifest}, ensure_ascii=False),
-                    },
+                    data={"manifest_json": json.dumps({"files": manifest}, ensure_ascii=False)},
                     files=multipart_files,
                 )
-            response.raise_for_status()
+                upload_response.raise_for_status()
         finally:
             for handle in handles:
                 handle.close()
 
-        data = unwrap_response(response.json())
-        if not isinstance(data, dict):
+        upload_data = unwrap_response(upload_response.json())
+        if not isinstance(upload_data, dict):
             raise RuntimeError("Studio did not return a resource upload result")
+        uploaded_files = upload_data.get("uploaded_files") or []
+        bind_manifest = build_upload_manifest(uploaded_files)
+        with httpx.Client(timeout=1800.0) as client:
+            bind_response = client.post(
+                f"{api_base_url}/api/v1/ontology-builder/resources/bind",
+                headers=headers,
+                data={
+                    "ontology_base_id": str(ontology_base_id),
+                    "manifest_json": json.dumps({"files": bind_manifest}, ensure_ascii=False),
+                },
+            )
+        bind_response.raise_for_status()
+        bind_data = unwrap_response(bind_response.json())
+        if not isinstance(bind_data, dict):
+            raise RuntimeError("Studio did not return a resource bind result")
+        current_state = read_state(args.state_file)
+        existing_bindings = current_state.get("resource_bindings") if isinstance(current_state.get("resource_bindings"), dict) else {}
+        existing_bindings[str(ontology_base_id)] = {
+            "status": "succeeded",
+            "ontology_base_id": str(ontology_base_id),
+            "bound_files": bind_data.get("bound_files") or [],
+            "resources": bind_data.get("resources") or [],
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
         state_patch = {
             "resource_upload": {
                 "status": "succeeded",
-                "ontology_base_id": str(ontology_base_id),
-                "workspace_target_path": data.get("workspace_target_path"),
-                "uploaded_files": data.get("uploaded_files") or [],
-                "resources": data.get("resources") or [],
+                "workspace_target_path": upload_data.get("workspace_target_path"),
+                "uploaded_files": uploaded_files,
                 "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            }
+            },
+            "resource_bindings": existing_bindings,
         }
         state = write_state(args.state_file, state_patch)
-        print(json.dumps({"ok": True, "result": data, "state_file": args.state_file, "state": state}, ensure_ascii=False))
+        print(json.dumps({"ok": True, "upload": upload_data, "bind": bind_data, "state_file": args.state_file, "state": state}, ensure_ascii=False))
         return 0
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))

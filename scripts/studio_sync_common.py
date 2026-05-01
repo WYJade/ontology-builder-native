@@ -166,6 +166,16 @@ def build_upload_manifest(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "size": item["size"],
             "sha256": item["sha256"],
             "source_kind": item.get("source_kind"),
+            **({"workspace_path": item["workspace_path"]} if item.get("workspace_path") else {}),
         }
         for item in files
     ]
+
+
+def latest_uploaded_files(state_file: str | None) -> list[dict[str, Any]]:
+    state = read_state(state_file)
+    upload = state.get("resource_upload")
+    if not isinstance(upload, dict):
+        return []
+    files = upload.get("uploaded_files")
+    return files if isinstance(files, list) else []

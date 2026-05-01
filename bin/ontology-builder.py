@@ -258,9 +258,34 @@ def cmd_sync_import(args: argparse.Namespace) -> int:
 
 def cmd_resource_upload_plan(args: argparse.Namespace) -> int:
     command = ["--state-file", args.state_file, "--workdir", args.workdir]
-    add_optional(command, "--ontology-base-id", args.ontology_base_id)
     add_repeated(command, "--path", args.paths)
     return run_script("plan_resource_upload.py", command)
+
+
+def cmd_resource_upload(args: argparse.Namespace) -> int:
+    code = require_client_code(args)
+    command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--state-file",
+        args.state_file,
+        "--workdir",
+        args.workdir,
+    ]
+    add_repeated(command, "--path", args.paths)
+    return run_script("upload_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+
+
+def cmd_resource_bind(args: argparse.Namespace) -> int:
+    code = require_client_code(args)
+    command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--state-file",
+        args.state_file,
+    ]
+    add_optional(command, "--ontology-base-id", args.ontology_base_id)
+    return run_script("bind_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
 def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
@@ -427,13 +452,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     upload = subparsers.add_parser("resource-upload", help="Resource Library upload commands.", formatter_class=formatter)
     upload_subparsers = upload.add_subparsers(dest="upload_command", required=True)
-    upload_plan = upload_subparsers.add_parser("plan")
+    upload_plan = upload_subparsers.add_parser("plan", help="Plan local resources before upload.")
     upload_plan.add_argument("--path", action="append", dest="paths", default=[])
-    upload_plan.add_argument("--ontology-base-id")
     upload_plan.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     upload_plan.add_argument("--workdir", default=".")
     upload_plan.set_defaults(func=cmd_resource_upload_plan)
-    upload_bind = upload_subparsers.add_parser("upload-bind")
+    upload_only = upload_subparsers.add_parser("upload", help="Upload local resources to Studio workspace without binding.")
+    upload_only.add_argument("--path", action="append", dest="paths", default=[])
+    upload_only.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    upload_only.add_argument("--workdir", default=".")
+    upload_only.set_defaults(func=cmd_resource_upload)
+    bind = upload_subparsers.add_parser("bind", help="Bind already uploaded resources to an ontology base.")
+    bind.add_argument("--ontology-base-id")
+    bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    bind.set_defaults(func=cmd_resource_bind)
+    upload_bind = upload_subparsers.add_parser("upload-bind", help="Deprecated compatibility command: upload and bind in one step.")
     upload_bind.add_argument("--path", action="append", dest="paths", default=[])
     upload_bind.add_argument("--ontology-base-id")
     upload_bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
