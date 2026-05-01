@@ -24,6 +24,23 @@ def resource_path(resource: dict) -> str:
     return normalize_workspace_path(config.get("path"))
 
 
+def resource_needs_refresh(resource: dict, item: dict) -> bool:
+    config = resource.get("config") if isinstance(resource.get("config"), dict) else {}
+    checks = {
+        "upload_relative_path": normalize_workspace_path(item.get("upload_relative_path")),
+        "sha256": str(item.get("sha256") or ""),
+        "source_kind": str(item.get("source_kind") or ""),
+    }
+    for key, expected in checks.items():
+        current = normalize_workspace_path(config.get(key)) if key == "upload_relative_path" else str(config.get(key) or "")
+        if current != expected:
+            return True
+    try:
+        return int(config.get("size") or 0) != int(item.get("size") or 0)
+    except (TypeError, ValueError):
+        return True
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Bind uploaded Studio workspace resources to an ontology base.")
     parser.add_argument("--api-base-url", required=True)
@@ -59,18 +76,19 @@ def main() -> int:
                 if resource_path(resource)
             }
             pre_existing_paths = set(current_by_path)
-            missing_manifest = [
+            bind_manifest = [
                 item
                 for item in manifest
                 if normalize_workspace_path(item.get("workspace_path")) not in current_by_path
+                or resource_needs_refresh(current_by_path[normalize_workspace_path(item.get("workspace_path"))], item)
             ]
-            if missing_manifest:
+            if bind_manifest:
                 response = client.post(
                     f"{api_base_url}/api/v1/ontology-builder/resources/bind",
                     headers=headers,
                     data={
                         "ontology_base_id": str(ontology_base_id),
-                        "manifest_json": json.dumps({"files": missing_manifest}, ensure_ascii=False),
+                        "manifest_json": json.dumps({"files": bind_manifest}, ensure_ascii=False),
                     },
                 )
                 response.raise_for_status()
@@ -91,6 +109,16 @@ def main() -> int:
                 }
 
         expected_paths = [normalize_workspace_path(item.get("workspace_path")) for item in manifest]
+        refreshed_paths = {
+            normalize_workspace_path(item.get("workspace_path"))
+            for item in bind_manifest
+            if normalize_workspace_path(item.get("workspace_path")) in pre_existing_paths
+        }
+        newly_bound_paths = {
+            normalize_workspace_path(item.get("workspace_path"))
+            for item in bind_manifest
+            if normalize_workspace_path(item.get("workspace_path")) not in pre_existing_paths
+        }
         remaining_missing_paths = [path for path in expected_paths if path and path not in current_by_path]
         if remaining_missing_paths:
             raise RuntimeError(f"Resource binding did not return expected paths: {remaining_missing_paths}")
@@ -99,7 +127,9 @@ def main() -> int:
             {
                 **item,
                 "status": (
-                    "reused"
+                    "refreshed"
+                    if normalize_workspace_path(item.get("workspace_path")) in refreshed_paths
+                    else "reused"
                     if normalize_workspace_path(item.get("workspace_path")) in pre_existing_paths
                     else "bound"
                     if normalize_workspace_path(item.get("workspace_path")) in current_by_path
@@ -132,12 +162,20 @@ def main() -> int:
                     "result": {
                         "ontology_base_id": str(ontology_base_id),
                         "requested_total": len(manifest),
-                        "newly_bound_total": len(data.get("resources") or []),
-                        "already_bound_total": len(manifest) - len(data.get("resources") or []),
-                        "resources": resources,
+                        "newly_bound_total": len(newly_bound_paths),
+                        "refreshed_total": len(refreshed_paths),
+                        "already_bound_total": len(manifest) - len(newly_bound_paths) - len(refreshed_paths),
+                        "resource_total": len(resources),
+                        "resources": [
+                            {
+                                "name": resource.get("name"),
+                                "type": resource.get("type") or resource.get("resource_type"),
+                                "workspace_path": resource_path(resource),
+                            }
+                            for resource in resources
+                        ],
                     },
                     "state_file": args.state_file,
-                    "state": state,
                 },
                 ensure_ascii=False,
             )

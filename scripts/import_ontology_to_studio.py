@@ -110,16 +110,24 @@ def main() -> int:
                 state_patch["ontology_detail_url"] = ontology_detail["url"]
             if task.get("new_version_id"):
                 state_patch["version_id"] = str(task.get("new_version_id"))
-            state = write_state(args.state_file, state_patch)
+            write_state(args.state_file, state_patch)
 
             print(
                 json.dumps(
                     {
                         "ok": ok,
-                        "task": task,
+                        "task": {
+                            "id": task.get("id"),
+                            "status": task.get("status"),
+                            "progress": task.get("progress"),
+                            "message": task.get("message"),
+                            "new_ontology_base_id": task.get("new_ontology_base_id"),
+                            "new_ontology_base_name": task.get("new_ontology_base_name"),
+                            "new_version_id": task.get("new_version_id"),
+                            "imported_counts": task.get("imported_counts"),
+                        },
                         **({"ontology_detail": ontology_detail} if ontology_detail else {}),
                         "state_file": args.state_file,
-                        "state": state,
                     },
                     ensure_ascii=False,
                 )

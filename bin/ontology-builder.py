@@ -4,8 +4,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,6 +19,9 @@ from typing import Any
 
 DEFAULT_STUDIO_BASE_URL = "https://ontology-studio.item.com"
 BUILDER_API_PATH = "/api/v1/ontology-builder"
+DEFAULT_NEO4J_IMAGE = "neo4j:2026.02.2"
+DEFAULT_NEO4J_USER = "neo4j"
+DEFAULT_NEO4J_PASSWORD = "ontologyBuilder"
 NATIVE_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = NATIVE_ROOT / "scripts"
 
@@ -109,6 +115,51 @@ def load_markdown_state(path: str | Path) -> dict[str, str]:
     return values
 
 
+def update_markdown_state(path: str | Path, values: dict[str, str]) -> None:
+    state_path = Path(path)
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    normalized = {key: str(value) for key, value in values.items() if value is not None}
+
+    if not state_path.is_file():
+        lines = ["# State", "", "## Neo4j"]
+        lines.extend(f"- {key}: {value}" for key, value in normalized.items())
+        state_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return
+
+    lines = state_path.read_text(encoding="utf-8").splitlines()
+    seen: set[str] = set()
+    updated: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        candidate = stripped[2:].strip() if stripped.startswith("- ") else ""
+        if ":" in candidate:
+            key = candidate.split(":", 1)[0].strip()
+            if key in normalized:
+                updated.append(f"- {key}: {normalized[key]}")
+                seen.add(key)
+                continue
+        updated.append(line)
+
+    missing = [key for key in normalized if key not in seen]
+    if missing:
+        insert_at = None
+        for index, line in enumerate(updated):
+            if line.strip() == "## Neo4j":
+                insert_at = index + 1
+                while insert_at < len(updated) and not updated[insert_at].startswith("## "):
+                    insert_at += 1
+                break
+        new_lines = [f"- {key}: {normalized[key]}" for key in missing]
+        if insert_at is None:
+            if updated and updated[-1].strip():
+                updated.append("")
+            updated.extend(["## Neo4j", *new_lines])
+        else:
+            updated[insert_at:insert_at] = new_lines
+
+    state_path.write_text("\n".join(updated).rstrip() + "\n", encoding="utf-8")
+
+
 def run_script(script_name: str, script_args: list[str], env_extra: dict[str, str] | None = None) -> int:
     command = [sys.executable, str(script_path(script_name)), *script_args]
     env = os.environ.copy()
@@ -116,6 +167,27 @@ def run_script(script_name: str, script_args: list[str], env_extra: dict[str, st
         env.update(env_extra)
     completed = subprocess.run(command, check=False, env=env)
     return int(completed.returncode)
+
+
+def run_json_script(
+    script_name: str,
+    script_args: list[str],
+    env_extra: dict[str, str] | None = None,
+) -> tuple[int, dict[str, Any]]:
+    command = [sys.executable, str(script_path(script_name)), *script_args]
+    env = os.environ.copy()
+    if env_extra:
+        env.update(env_extra)
+    completed = subprocess.run(command, check=False, env=env, text=True, capture_output=True)
+    stdout = (completed.stdout or "").strip()
+    stderr = (completed.stderr or "").strip()
+    try:
+        payload = json.loads(stdout) if stdout else {}
+    except json.JSONDecodeError:
+        payload = {"ok": False, "error": "Child command did not return JSON.", "stdout": stdout}
+    if stderr and not payload.get("stderr"):
+        payload["stderr"] = stderr
+    return int(completed.returncode), payload
 
 
 def require_client_code(args: argparse.Namespace) -> str:
@@ -209,6 +281,233 @@ def cmd_neo4j_validate(args: argparse.Namespace) -> int:
     add_optional(command, "--process-name", args.process_name)
     add_optional(command, "--sample-limit", args.sample_limit)
     return run_script("validate_neo4j_business_ontology.py", command)
+
+
+def _safe_workdir_slug(path: Path) -> str:
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", path.name.strip()).strip("-._")
+    return slug or "workdir"
+
+
+def _default_neo4j_container_name() -> str:
+    return f"ontology-builder-neo4j-{_safe_workdir_slug(Path.cwd())}"
+
+
+def _run_capture(command: list[str], timeout: int = 30) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(command, check=False, text=True, capture_output=True, timeout=timeout)
+
+
+def _docker_executable() -> str | None:
+    return shutil.which("docker")
+
+
+def _docker_ready() -> tuple[bool, str | None]:
+    docker = _docker_executable()
+    if not docker:
+        return False, "Docker CLI is not installed or not available in PATH."
+    completed = _run_capture([docker, "info"], timeout=15)
+    if completed.returncode != 0:
+        return False, (completed.stderr or completed.stdout).strip() or "Docker daemon is not available."
+    return True, None
+
+
+def _docker_image_exists(image: str) -> bool:
+    docker = _docker_executable()
+    if not docker:
+        return False
+    return _run_capture([docker, "image", "inspect", image], timeout=15).returncode == 0
+
+
+def _docker_inspect_container(name: str) -> dict[str, Any] | None:
+    docker = _docker_executable()
+    if not docker:
+        return None
+    completed = _run_capture([docker, "inspect", name], timeout=15)
+    if completed.returncode != 0:
+        return None
+    try:
+        payload = json.loads(completed.stdout)
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, list) or not payload:
+        return None
+    return payload[0] if isinstance(payload[0], dict) else None
+
+
+def _container_env(inspect_payload: dict[str, Any]) -> dict[str, str]:
+    items = ((inspect_payload.get("Config") or {}).get("Env") or [])
+    result: dict[str, str] = {}
+    for item in items:
+        if isinstance(item, str) and "=" in item:
+            key, value = item.split("=", 1)
+            result[key] = value
+    return result
+
+
+def _mapped_port(name: str, container_port: str) -> str:
+    docker = _docker_executable()
+    if not docker:
+        return ""
+    completed = _run_capture([docker, "port", name, container_port], timeout=15)
+    if completed.returncode != 0:
+        return ""
+    for raw in completed.stdout.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("0.0.0.0:") or line.startswith("127.0.0.1:"):
+            return line.rsplit(":", 1)[-1]
+    for raw in completed.stdout.splitlines():
+        line = raw.strip()
+        if line:
+            return line.rsplit(":", 1)[-1]
+    return ""
+
+
+def _neo4j_runtime_payload(name: str, image: str, state_file: str | None = None) -> dict[str, Any]:
+    inspect_payload = _docker_inspect_container(name)
+    if not inspect_payload:
+        return {
+            "ok": True,
+            "running": False,
+            "container": name,
+            "image": image,
+            "exists": False,
+            **({"state_file": state_file} if state_file else {}),
+        }
+    state = inspect_payload.get("State") or {}
+    env = _container_env(inspect_payload)
+    auth = env.get("NEO4J_AUTH", "")
+    username = DEFAULT_NEO4J_USER
+    password = ""
+    if "/" in auth and not auth.endswith("/none"):
+        username, password = auth.split("/", 1)
+    http_port = _mapped_port(name, "7474/tcp")
+    bolt_port = _mapped_port(name, "7687/tcp")
+    browser_url = f"http://localhost:{http_port}/browser/" if http_port else ""
+    bolt_uri = f"bolt://localhost:{bolt_port}" if bolt_port else ""
+    return {
+        "ok": True,
+        "running": bool(state.get("Running")),
+        "container": name,
+        "image": (inspect_payload.get("Config") or {}).get("Image") or image,
+        "exists": True,
+        "status": state.get("Status"),
+        "browser_url": browser_url,
+        "bolt_uri": bolt_uri,
+        "username": username,
+        "password": password,
+        "database": "neo4j",
+        **({"state_file": state_file} if state_file else {}),
+    }
+
+
+def _wait_for_http(url: str, seconds: int) -> bool:
+    if not url or seconds <= 0:
+        return False
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(url, timeout=2):
+                return True
+        except urllib.error.HTTPError:
+            return True
+        except Exception:
+            time.sleep(1)
+    return False
+
+
+def cmd_neo4j_start(args: argparse.Namespace) -> int:
+    name = args.name or _default_neo4j_container_name()
+    image = args.image
+    password = args.password
+    ready, error = _docker_ready()
+    if not ready:
+        return print_json({"ok": False, "error": error, "action_required": "Install and start Docker, then retry."})
+    if not _docker_image_exists(image):
+        return print_json(
+            {
+                "ok": False,
+                "error": f"Docker image not found: {image}",
+                "action_required": f"Run: docker pull {image}",
+            }
+        )
+
+    docker = _docker_executable()
+    assert docker is not None
+    inspect_payload = _docker_inspect_container(name)
+    created = False
+    started = False
+    if inspect_payload:
+        if not bool((inspect_payload.get("State") or {}).get("Running")):
+            completed = _run_capture([docker, "start", name], timeout=30)
+            if completed.returncode != 0:
+                return print_json({"ok": False, "error": (completed.stderr or completed.stdout).strip()})
+            started = True
+    else:
+        completed = _run_capture(
+            [
+                docker,
+                "run",
+                "-d",
+                "--name",
+                name,
+                "-e",
+                f"NEO4J_AUTH={DEFAULT_NEO4J_USER}/{password}",
+                "-P",
+                image,
+            ],
+            timeout=60,
+        )
+        if completed.returncode != 0:
+            return print_json({"ok": False, "error": (completed.stderr or completed.stdout).strip()})
+        created = True
+        started = True
+
+    payload = _neo4j_runtime_payload(name, image, args.state_file)
+    ready_http = _wait_for_http(payload.get("browser_url", ""), args.wait_seconds)
+    payload.update(
+        {
+            "created": created,
+            "started": started,
+            "ready": ready_http or bool(payload.get("running")),
+        }
+    )
+    if payload.get("running") and not args.no_state:
+        update_markdown_state(
+            args.state_file,
+            {
+                "availability_status": "running",
+                "browser_url": payload.get("browser_url", ""),
+                "bolt_uri": payload.get("bolt_uri", ""),
+                "username": payload.get("username", DEFAULT_NEO4J_USER),
+                "password": payload.get("password", password),
+                "database": "neo4j",
+                "environment_note": f"container={name}, image={payload.get('image')}",
+            },
+        )
+    return print_json(payload)
+
+
+def cmd_neo4j_status(args: argparse.Namespace) -> int:
+    name = args.name or _default_neo4j_container_name()
+    return print_json(_neo4j_runtime_payload(name, args.image, args.state_file))
+
+
+def cmd_neo4j_stop(args: argparse.Namespace) -> int:
+    name = args.name or _default_neo4j_container_name()
+    ready, error = _docker_ready()
+    if not ready:
+        return print_json({"ok": False, "error": error})
+    docker = _docker_executable()
+    assert docker is not None
+    if not _docker_inspect_container(name):
+        return print_json({"ok": True, "running": False, "container": name, "exists": False})
+    completed = _run_capture([docker, "stop", name], timeout=max(15, args.timeout))
+    if completed.returncode != 0:
+        return print_json({"ok": False, "error": (completed.stderr or completed.stdout).strip(), "container": name})
+    if not args.no_state:
+        update_markdown_state(args.state_file, {"availability_status": "stopped"})
+    return print_json({"ok": True, "running": False, "container": name, "stopped": True, "state_file": args.state_file})
 
 
 def cmd_neo4j_preview_query(args: argparse.Namespace) -> int:
@@ -321,6 +620,8 @@ def cmd_resource_upload(args: argparse.Namespace) -> int:
         args.workdir,
     ]
     add_repeated(command, "--path", args.paths)
+    if args.force_upload:
+        command.append("--force-upload")
     return run_script("upload_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
@@ -350,6 +651,7 @@ def cmd_resource_status(args: argparse.Namespace) -> int:
 
 def cmd_resource_apply(args: argparse.Namespace) -> int:
     code = require_client_code(args)
+    upload_payload: dict[str, Any] | None = None
     if args.paths:
         upload_command = [
             "--api-base-url",
@@ -360,9 +662,22 @@ def cmd_resource_apply(args: argparse.Namespace) -> int:
             args.workdir,
         ]
         add_repeated(upload_command, "--path", args.paths)
-        upload_code = run_script("upload_resources_to_studio.py", upload_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
-        if upload_code != 0:
-            return upload_code
+        if args.force_upload:
+            upload_command.append("--force-upload")
+        upload_code, upload_payload = run_json_script(
+            "upload_resources_to_studio.py",
+            upload_command,
+            {"ONTOLOGY_STUDIO_CLIENT_CODE": code},
+        )
+        if upload_code != 0 or not upload_payload.get("ok"):
+            return print_json(
+                {
+                    "ok": False,
+                    "stage": "upload",
+                    "error": upload_payload.get("error") or "Resource upload failed.",
+                    "detail": upload_payload,
+                }
+            )
 
     bind_command = [
         "--api-base-url",
@@ -371,7 +686,47 @@ def cmd_resource_apply(args: argparse.Namespace) -> int:
         args.state_file,
     ]
     add_optional(bind_command, "--ontology-base-id", args.ontology_base_id)
-    return run_script("bind_resources_to_studio.py", bind_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+    bind_code, bind_payload = run_json_script(
+        "bind_resources_to_studio.py",
+        bind_command,
+        {"ONTOLOGY_STUDIO_CLIENT_CODE": code},
+    )
+    if bind_code != 0 or not bind_payload.get("ok"):
+        return print_json(
+            {
+                "ok": False,
+                "stage": "bind",
+                "upload": (upload_payload or {}).get("result") if upload_payload else {"status": "not_requested"},
+                "error": bind_payload.get("error") or "Resource binding failed.",
+                "detail": bind_payload,
+            }
+        )
+    upload_result = (upload_payload or {}).get("result") if upload_payload else {"status": "not_requested"}
+    bind_result = bind_payload.get("result") or {}
+    upload_status = str(upload_result.get("status") or "not_requested")
+    newly_bound = int(bind_result.get("newly_bound_total") or 0)
+    already_bound = int(bind_result.get("already_bound_total") or 0)
+    if upload_status == "not_requested":
+        action = "bound_existing_upload"
+    elif upload_status == "reused" and newly_bound:
+        action = "reused_upload_and_bound"
+    elif upload_status == "reused":
+        action = "reused_upload_and_binding_already_exists"
+    elif newly_bound:
+        action = "uploaded_and_bound"
+    elif already_bound:
+        action = "uploaded_and_binding_already_exists"
+    else:
+        action = "completed"
+    return print_json(
+        {
+            "ok": True,
+            "action": action,
+            "upload": upload_result,
+            "binding": bind_result,
+            "state_file": args.state_file,
+        }
+    )
 
 
 def common_parent() -> argparse.ArgumentParser:
@@ -448,6 +803,40 @@ def build_parser() -> argparse.ArgumentParser:
 
     neo4j = subparsers.add_parser("neo4j", help="Neo4j local commands.", formatter_class=formatter)
     neo4j_subparsers = neo4j.add_subparsers(dest="neo4j_command", required=True)
+    neo4j_start = neo4j_subparsers.add_parser(
+        "start",
+        help="Start a local Neo4j Docker container for the current ontology workdir.",
+        description=(
+            "Start or reuse a local Neo4j Docker container. The command never pulls images; "
+            "if the configured image is missing, it prints the docker pull command for the AI/user to run. "
+            "By default Docker publishes Neo4j HTTP and Bolt ports automatically to avoid port conflicts."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  python ../../bin/ontology-builder.py neo4j start\n"
+            "  python ../../bin/ontology-builder.py neo4j start --name ontology-neo4j-demo --password ontology123"
+        ),
+        formatter_class=formatter,
+    )
+    neo4j_start.add_argument("--name", help="Docker container name. Defaults to ontology-builder-neo4j-{current-directory}.")
+    neo4j_start.add_argument("--image", default=DEFAULT_NEO4J_IMAGE, help="Neo4j Docker image.")
+    neo4j_start.add_argument("--password", default=DEFAULT_NEO4J_PASSWORD, help="Password used only when creating a new container.")
+    neo4j_start.add_argument("--state-file", default="ontology-work/state/state.md")
+    neo4j_start.add_argument("--wait-seconds", type=int, default=90, help="Seconds to wait for Neo4j Browser to respond.")
+    neo4j_start.add_argument("--no-state", action="store_true", help="Do not update ontology-work/state/state.md.")
+    neo4j_start.set_defaults(func=cmd_neo4j_start)
+    neo4j_status = neo4j_subparsers.add_parser("status", help="Show local Neo4j container status and mapped URLs.")
+    neo4j_status.add_argument("--name", help="Docker container name. Defaults to ontology-builder-neo4j-{current-directory}.")
+    neo4j_status.add_argument("--image", default=DEFAULT_NEO4J_IMAGE)
+    neo4j_status.add_argument("--state-file", default="ontology-work/state/state.md")
+    neo4j_status.set_defaults(func=cmd_neo4j_status)
+    neo4j_stop = neo4j_subparsers.add_parser("stop", help="Stop the local Neo4j Docker container for this workdir.")
+    neo4j_stop.add_argument("--name", help="Docker container name. Defaults to ontology-builder-neo4j-{current-directory}.")
+    neo4j_stop.add_argument("--image", default=DEFAULT_NEO4J_IMAGE)
+    neo4j_stop.add_argument("--state-file", default="ontology-work/state/state.md")
+    neo4j_stop.add_argument("--timeout", type=int, default=30)
+    neo4j_stop.add_argument("--no-state", action="store_true", help="Do not update ontology-work/state/state.md.")
+    neo4j_stop.set_defaults(func=cmd_neo4j_stop)
     neo4j_validate = neo4j_subparsers.add_parser("validate", help="Validate a local Neo4j business graph against a top ontology.")
     neo4j_validate.add_argument("--top", required=True)
     neo4j_validate.add_argument("--uri", required=True)
@@ -552,6 +941,7 @@ def build_parser() -> argparse.ArgumentParser:
     upload_only.add_argument("--path", action="append", dest="paths", default=[])
     upload_only.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     upload_only.add_argument("--workdir", default=".")
+    upload_only.add_argument("--force-upload", action="store_true", help="Upload again even when local state has an exact reusable upload.")
     upload_only.set_defaults(func=cmd_resource_upload)
     bind = upload_subparsers.add_parser(
         "bind",
@@ -587,8 +977,10 @@ def build_parser() -> argparse.ArgumentParser:
         "apply",
         help="Upload local resources when --path is provided, then bind missing selected resources to an ontology base.",
         description=(
-            "Upload local resources when --path is provided, then bind selected resources to an ontology base. "
-            "Before binding, the command fetches current online bindings and skips workspace paths that are already bound."
+            "Idempotent all-in-one resource sync. When --path is provided, the command first tries to reuse "
+            "the latest upload recorded in local state, uploads only newly added files, and rejects same-path "
+            "content changes because Studio Resource Library paths are not overwritten. It then binds selected "
+            "resources to the ontology base and skips workspace paths that are already bound."
         ),
         formatter_class=formatter,
     )
@@ -596,6 +988,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply.add_argument("--ontology-base-id")
     apply.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     apply.add_argument("--workdir", default=".")
+    apply.add_argument("--force-upload", action="store_true", help="Upload again even when local state has an exact reusable upload.")
     apply.set_defaults(func=cmd_resource_apply)
     return parser
 
