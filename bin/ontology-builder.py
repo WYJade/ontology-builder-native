@@ -37,7 +37,17 @@ def builder_api_url(args: argparse.Namespace | None = None) -> str:
 
 
 def client_code(args: argparse.Namespace | None = None) -> str:
-    return (getattr(args, "client_code", None) or os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+    return (os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+
+
+def reject_client_code_argv(argv: list[str] | None = None) -> None:
+    values = sys.argv[1:] if argv is None else argv
+    if any(item == "--client-code" or item.startswith("--client-code=") for item in values):
+        print(
+            "error: --client-code is not supported. Set ONTOLOGY_STUDIO_CLIENT_CODE in the command environment.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
 
 
 def print_json(payload: dict[str, Any]) -> int:
@@ -305,7 +315,6 @@ def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
 
 def common_parent() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--client-code", default=None, help="OntologyStudio client code. Prefer current command env when possible.")
     parser.add_argument("--web-base-url", default=None, help="OntologyStudio web base URL. Defaults to production.")
     parser.add_argument("--api-base-url", default=None, help="OntologyStudio API base URL. Defaults to web base URL.")
     return parser
@@ -476,6 +485,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    reject_client_code_argv()
     parser = build_parser()
     args = parser.parse_args()
     try:

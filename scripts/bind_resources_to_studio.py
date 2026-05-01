@@ -12,6 +12,7 @@ from studio_sync_common import (
     latest_uploaded_files,
     normalize_api_base_url,
     read_state,
+    reject_client_code_argv,
     resolve_ontology_base_id,
     unwrap_response,
     write_state,
@@ -19,9 +20,9 @@ from studio_sync_common import (
 
 
 def main() -> int:
+    reject_client_code_argv()
     parser = argparse.ArgumentParser(description="Bind uploaded Studio workspace resources to an ontology base.")
     parser.add_argument("--api-base-url", required=True)
-    parser.add_argument("--client-code", default=None, help="Deprecated. Prefer ONTOLOGY_STUDIO_CLIENT_CODE.")
     parser.add_argument("--ontology-base-id", default=None)
     parser.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     args = parser.parse_args()
@@ -33,7 +34,7 @@ def main() -> int:
             raise ValueError("No uploaded resources found in state. Run resource-upload upload first.")
 
         api_base_url = normalize_api_base_url(args.api_base_url)
-        client_code = (args.client_code or os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
+        client_code = (os.environ.get("ONTOLOGY_STUDIO_CLIENT_CODE") or "").strip()
         if not client_code:
             raise RuntimeError("Missing ONTOLOGY_STUDIO_CLIENT_CODE.")
         headers = {"X-Ontology-Studio-Client-Code": client_code}
