@@ -290,7 +290,7 @@ def cmd_resource_bind(args: argparse.Namespace) -> int:
 
 def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
     code = require_client_code(args)
-    command = [
+    upload_command = [
         "--api-base-url",
         api_base_url(args),
         "--state-file",
@@ -298,9 +298,18 @@ def cmd_resource_upload_bind(args: argparse.Namespace) -> int:
         "--workdir",
         args.workdir,
     ]
-    add_optional(command, "--ontology-base-id", args.ontology_base_id)
-    add_repeated(command, "--path", args.paths)
-    return run_script("upload_bind_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+    add_repeated(upload_command, "--path", args.paths)
+    upload_code = run_script("upload_resources_to_studio.py", upload_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+    if upload_code != 0:
+        return upload_code
+    bind_command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--state-file",
+        args.state_file,
+    ]
+    add_optional(bind_command, "--ontology-base-id", args.ontology_base_id)
+    return run_script("bind_resources_to_studio.py", bind_command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
 def common_parent() -> argparse.ArgumentParser:

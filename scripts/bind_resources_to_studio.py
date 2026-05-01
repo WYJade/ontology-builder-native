@@ -9,7 +9,7 @@ import httpx
 
 from studio_sync_common import (
     build_upload_manifest,
-    latest_uploaded_files,
+    latest_selected_resources,
     normalize_api_base_url,
     read_state,
     resolve_ontology_base_id,
@@ -27,8 +27,8 @@ def main() -> int:
 
     try:
         ontology_base_id = resolve_ontology_base_id(args.ontology_base_id, args.state_file)
-        uploaded_files = latest_uploaded_files(args.state_file)
-        if not uploaded_files:
+        selected_resources = latest_selected_resources(args.state_file)
+        if not selected_resources:
             raise ValueError("No uploaded resources found in state. Run resource-upload upload first.")
 
         api_base_url = normalize_api_base_url(args.api_base_url)
@@ -36,7 +36,7 @@ def main() -> int:
         if not client_code:
             raise RuntimeError("Missing ONTOLOGY_STUDIO_CLIENT_CODE.")
         headers = {"X-Ontology-Studio-Client-Code": client_code}
-        manifest = build_upload_manifest(uploaded_files)
+        manifest = build_upload_manifest(selected_resources)
         with httpx.Client(timeout=1800.0) as client:
             response = client.post(
                 f"{api_base_url}/api/v1/ontology-builder/resources/bind",

@@ -4,7 +4,7 @@ import hashlib
 import json
 import mimetypes
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 
@@ -95,12 +95,28 @@ def _safe_relative_parts(relative_path: Path) -> list[str]:
     return parts
 
 
+def workdir_upload_name(workdir: str | None = None) -> str:
+    workdir_path = Path(workdir or ".").expanduser().resolve()
+    return safe_source_label(workdir_path)
+
+
+def detail_file_for_state(state_file: str | None) -> str:
+    path = Path(state_file or "ontology-work/state/studio-sync.json")
+    return str(path.with_name("resource-upload-detail.json"))
+
+
 def collect_resource_files(paths: list[str], *, workdir: str | None = None) -> list[dict[str, Any]]:
     workdir_path = Path(workdir or ".").expanduser().resolve()
     collected: list[dict[str, Any]] = []
     seen_upload_paths: set[str] = set()
 
-    def add_file(file_path: Path, selected_root: Path, *, source_kind: str) -> None:
+    def add_file(
+        file_path: Path,
+        selected_root: Path,
+        *,
+        source_kind: str,
+        selected_upload_relative_path: str,
+    ) -> None:
         resolved_file = file_path.expanduser().resolve()
         if not resolved_file.is_file() or resolved_file.name in _SKIP_FILES:
             return
@@ -136,6 +152,7 @@ def collect_resource_files(paths: list[str], *, workdir: str | None = None) -> l
                 **info,
                 "local_path": str(resolved_file),
                 "upload_relative_path": upload_relative_path,
+                "selected_upload_relative_path": selected_upload_relative_path,
                 "source_kind": source_kind if source == "external" else "workdir",
                 "source": source,
             }
@@ -143,20 +160,75 @@ def collect_resource_files(paths: list[str], *, workdir: str | None = None) -> l
 
     for raw_path in paths:
         candidate = Path(str(raw_path or "").strip()).expanduser()
+        if not candidate.is_absolute():
+            candidate = workdir_path / candidate
         resolved = candidate.resolve()
         if not resolved.exists():
             raise ValueError(f"Resource path not found: {raw_path}")
+        try:
+            selected_inside_workdir = resolved.relative_to(workdir_path)
+            selected_upload_relative_path = Path(*_safe_relative_parts(selected_inside_workdir)).as_posix()
+        except ValueError:
+            label = safe_source_label(resolved)
+            source_hash = short_path_hash(resolved)
+            external_root = Path("_external") / f"{label}-{source_hash}"
+            selected_upload_relative_path = (
+                external_root / resolved.name if resolved.is_file() else external_root
+            ).as_posix()
         if resolved.is_file():
-            add_file(resolved, resolved, source_kind="external_file")
+            if not selected_upload_relative_path:
+                selected_upload_relative_path = Path(resolved.name).as_posix()
+            add_file(
+                resolved,
+                resolved,
+                source_kind="external_file",
+                selected_upload_relative_path=selected_upload_relative_path,
+            )
         elif resolved.is_dir():
             for child in sorted(resolved.rglob("*")):
                 if any(part in _SKIP_DIRS for part in child.parts):
                     continue
-                add_file(child, resolved, source_kind="external_directory")
+                add_file(
+                    child,
+                    resolved,
+                    source_kind="external_directory",
+                    selected_upload_relative_path=selected_upload_relative_path,
+                )
         else:
             raise ValueError(f"Unsupported resource path: {raw_path}")
 
     return collected
+
+
+def selected_resources_from_files(files: list[dict[str, Any]], *, workspace_target_path: str | None = None) -> list[dict[str, Any]]:
+    grouped: dict[str, dict[str, Any]] = {}
+    for item in files:
+        selected_path = str(item.get("selected_upload_relative_path") or item.get("upload_relative_path") or "").strip()
+        if not selected_path:
+            continue
+        entry = grouped.setdefault(
+            selected_path,
+            {
+                "upload_relative_path": selected_path,
+                "name": Path(selected_path).name,
+                "resource_type": "workspace_directory",
+                "source_kind": item.get("source_kind"),
+                "source": item.get("source"),
+                "file_count": 0,
+                "total_size": 0,
+            },
+        )
+        entry["file_count"] += 1
+        entry["total_size"] += int(item.get("size") or 0)
+        if selected_path == item.get("upload_relative_path"):
+            entry["resource_type"] = "workspace_file"
+            entry["sha256"] = item.get("sha256")
+            entry["size"] = item.get("size")
+    if workspace_target_path:
+        base = PurePosixPath(str(workspace_target_path).strip("/"))
+        for entry in grouped.values():
+            entry["workspace_path"] = str(base / entry["upload_relative_path"])
+    return list(grouped.values())
 
 
 def build_upload_manifest(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -164,19 +236,41 @@ def build_upload_manifest(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
         {
             "upload_relative_path": item["upload_relative_path"],
             "name": item["name"],
-            "size": item["size"],
-            "sha256": item["sha256"],
+            "size": item.get("size", item.get("total_size", 0)),
+            "sha256": item.get("sha256", ""),
             "source_kind": item.get("source_kind"),
+            **(
+                {"selected_upload_relative_path": item["selected_upload_relative_path"]}
+                if item.get("selected_upload_relative_path")
+                else {}
+            ),
+            **({"resource_type": item["resource_type"]} if item.get("resource_type") else {}),
             **({"workspace_path": item["workspace_path"]} if item.get("workspace_path") else {}),
         }
         for item in files
     ]
 
 
-def latest_uploaded_files(state_file: str | None) -> list[dict[str, Any]]:
+def latest_upload_detail(state_file: str | None) -> dict[str, Any]:
     state = read_state(state_file)
     upload = state.get("resource_upload")
     if not isinstance(upload, dict):
-        return []
-    files = upload.get("uploaded_files")
+        return {}
+    detail_file = upload.get("detail_file")
+    if detail_file and Path(str(detail_file)).is_file():
+        return json.loads(Path(str(detail_file)).read_text(encoding="utf-8"))
+    return upload
+
+
+def latest_uploaded_files(state_file: str | None) -> list[dict[str, Any]]:
+    detail = latest_upload_detail(state_file)
+    files = detail.get("uploaded_files")
     return files if isinstance(files, list) else []
+
+
+def latest_selected_resources(state_file: str | None) -> list[dict[str, Any]]:
+    detail = latest_upload_detail(state_file)
+    resources = detail.get("selected_resources")
+    if isinstance(resources, list):
+        return resources
+    return latest_uploaded_files(state_file)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from studio_sync_common import collect_resource_files
+from studio_sync_common import collect_resource_files, selected_resources_from_files, workdir_upload_name
 
 
 def main() -> int:
@@ -18,8 +18,10 @@ def main() -> int:
         result = {
             "ok": True,
             "workdir": args.workdir,
+            "workdir_name": workdir_upload_name(args.workdir),
             "total_files": len(files),
             "total_size": sum(int(item.get("size") or 0) for item in files),
+            "selected_resources": selected_resources_from_files(files),
             "files": files,
             "requires_confirmation": True,
         }
