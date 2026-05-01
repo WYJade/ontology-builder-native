@@ -336,6 +336,18 @@ def cmd_resource_bind(args: argparse.Namespace) -> int:
     return run_script("bind_resources_to_studio.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
 
 
+def cmd_resource_status(args: argparse.Namespace) -> int:
+    code = require_client_code(args)
+    command = [
+        "--api-base-url",
+        api_base_url(args),
+        "--state-file",
+        args.state_file,
+    ]
+    add_optional(command, "--ontology-base-id", args.ontology_base_id)
+    return run_script("resource_binding_status.py", command, {"ONTOLOGY_STUDIO_CLIENT_CODE": code})
+
+
 def cmd_resource_apply(args: argparse.Namespace) -> int:
     code = require_client_code(args)
     if args.paths:
@@ -541,13 +553,44 @@ def build_parser() -> argparse.ArgumentParser:
     upload_only.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     upload_only.add_argument("--workdir", default=".")
     upload_only.set_defaults(func=cmd_resource_upload)
-    bind = upload_subparsers.add_parser("bind", help="Bind already uploaded resources to an ontology base.")
+    bind = upload_subparsers.add_parser(
+        "bind",
+        help="Bind already uploaded resources to an ontology base.",
+        description=(
+            "Bind the latest selected uploaded resources to an ontology base. "
+            "The command first fetches current online bindings and only binds missing workspace paths."
+        ),
+        formatter_class=formatter,
+    )
     bind.add_argument("--ontology-base-id")
     bind.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
     bind.set_defaults(func=cmd_resource_bind)
+    upload_status = upload_subparsers.add_parser(
+        "status",
+        help="Fetch current online resource bindings and compare them with local upload state.",
+        description=(
+            "Fetch currently bound Resource Library entries for an ontology base. "
+            "If local upload state exists, the command also reports which selected local resources "
+            "are already bound and which are missing."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  python ../../bin/ontology-builder.py resource-upload status\n"
+            "  python ../../bin/ontology-builder.py resource-upload status --ontology-base-id 123456"
+        ),
+        formatter_class=formatter,
+    )
+    upload_status.add_argument("--ontology-base-id")
+    upload_status.add_argument("--state-file", default="ontology-work/state/studio-sync.json")
+    upload_status.set_defaults(func=cmd_resource_status)
     apply = upload_subparsers.add_parser(
         "apply",
-        help="Upload local resources when --path is provided, then bind the latest uploaded resources to an ontology base.",
+        help="Upload local resources when --path is provided, then bind missing selected resources to an ontology base.",
+        description=(
+            "Upload local resources when --path is provided, then bind selected resources to an ontology base. "
+            "Before binding, the command fetches current online bindings and skips workspace paths that are already bound."
+        ),
+        formatter_class=formatter,
     )
     apply.add_argument("--path", action="append", dest="paths", default=[])
     apply.add_argument("--ontology-base-id")

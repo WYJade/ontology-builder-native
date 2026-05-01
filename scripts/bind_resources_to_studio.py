@@ -11,11 +11,17 @@ from studio_sync_common import (
     build_upload_manifest,
     latest_selected_resources,
     normalize_api_base_url,
+    normalize_workspace_path,
     read_state,
     resolve_ontology_base_id,
     unwrap_response,
     write_state,
 )
+
+
+def resource_path(resource: dict) -> str:
+    config = resource.get("config") if isinstance(resource.get("config"), dict) else {}
+    return normalize_workspace_path(config.get("path"))
 
 
 def main() -> int:
@@ -38,18 +44,70 @@ def main() -> int:
         headers = {"X-Ontology-Studio-Client-Code": client_code}
         manifest = build_upload_manifest(selected_resources)
         with httpx.Client(timeout=1800.0) as client:
-            response = client.post(
-                f"{api_base_url}/api/v1/ontology-builder/resources/bind",
+            status_response = client.get(
+                f"{api_base_url}/api/v1/ontology-builder/resource-bindings/{ontology_base_id}",
                 headers=headers,
-                data={
-                    "ontology_base_id": str(ontology_base_id),
-                    "manifest_json": json.dumps({"files": manifest}, ensure_ascii=False),
-                },
             )
-        response.raise_for_status()
-        data = unwrap_response(response.json())
-        if not isinstance(data, dict):
-            raise RuntimeError("Studio did not return a resource bind result")
+            status_response.raise_for_status()
+            current_data = unwrap_response(status_response.json())
+            if not isinstance(current_data, dict):
+                raise RuntimeError("Studio did not return a resource binding status result")
+            current_resources = current_data.get("resources") if isinstance(current_data.get("resources"), list) else []
+            current_by_path = {
+                resource_path(resource): resource
+                for resource in current_resources
+                if resource_path(resource)
+            }
+            pre_existing_paths = set(current_by_path)
+            missing_manifest = [
+                item
+                for item in manifest
+                if normalize_workspace_path(item.get("workspace_path")) not in current_by_path
+            ]
+            if missing_manifest:
+                response = client.post(
+                    f"{api_base_url}/api/v1/ontology-builder/resources/bind",
+                    headers=headers,
+                    data={
+                        "ontology_base_id": str(ontology_base_id),
+                        "manifest_json": json.dumps({"files": missing_manifest}, ensure_ascii=False),
+                    },
+                )
+                response.raise_for_status()
+                data = unwrap_response(response.json())
+                if not isinstance(data, dict):
+                    raise RuntimeError("Studio did not return a resource bind result")
+                bound_resources = data.get("resources") if isinstance(data.get("resources"), list) else []
+                for resource in bound_resources:
+                    path = resource_path(resource)
+                    if path:
+                        current_by_path[path] = resource
+            else:
+                data = {
+                    "ontology_base_id": str(ontology_base_id),
+                    "total": 0,
+                    "bound_files": [],
+                    "resources": [],
+                }
+
+        expected_paths = [normalize_workspace_path(item.get("workspace_path")) for item in manifest]
+        remaining_missing_paths = [path for path in expected_paths if path and path not in current_by_path]
+        if remaining_missing_paths:
+            raise RuntimeError(f"Resource binding did not return expected paths: {remaining_missing_paths}")
+        resources = [current_by_path[path] for path in expected_paths if path in current_by_path]
+        bound_files = [
+            {
+                **item,
+                "status": (
+                    "reused"
+                    if normalize_workspace_path(item.get("workspace_path")) in pre_existing_paths
+                    else "bound"
+                    if normalize_workspace_path(item.get("workspace_path")) in current_by_path
+                    else "missing"
+                ),
+            }
+            for item in manifest
+        ]
 
         state_key = str(ontology_base_id)
         state_patch = {
@@ -57,8 +115,8 @@ def main() -> int:
                 state_key: {
                     "status": "succeeded",
                     "ontology_base_id": state_key,
-                    "bound_files": data.get("bound_files") or [],
-                    "resources": data.get("resources") or [],
+                    "bound_files": bound_files,
+                    "resources": resources,
                     "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 }
             }
@@ -67,7 +125,23 @@ def main() -> int:
         existing_bindings = current_state.get("resource_bindings") if isinstance(current_state.get("resource_bindings"), dict) else {}
         existing_bindings.update(state_patch["resource_bindings"])
         state = write_state(args.state_file, {"resource_bindings": existing_bindings})
-        print(json.dumps({"ok": True, "result": data, "state_file": args.state_file, "state": state}, ensure_ascii=False))
+        print(
+            json.dumps(
+                {
+                    "ok": True,
+                    "result": {
+                        "ontology_base_id": str(ontology_base_id),
+                        "requested_total": len(manifest),
+                        "newly_bound_total": len(data.get("resources") or []),
+                        "already_bound_total": len(manifest) - len(data.get("resources") or []),
+                        "resources": resources,
+                    },
+                    "state_file": args.state_file,
+                    "state": state,
+                },
+                ensure_ascii=False,
+            )
+        )
         return 0
     except Exception as exc:
         print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))

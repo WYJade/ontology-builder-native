@@ -15,6 +15,10 @@ def normalize_api_base_url(value: str) -> str:
     return text
 
 
+def normalize_workspace_path(value: Any) -> str:
+    return str(value or "").strip().strip("/")
+
+
 def sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
