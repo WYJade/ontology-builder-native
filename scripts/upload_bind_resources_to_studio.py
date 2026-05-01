@@ -77,7 +77,7 @@ def main() -> int:
             raise RuntimeError("Studio did not return a resource upload result")
         uploaded_files = upload_data.get("uploaded_files") or []
         selected_resources = selected_resources_from_files(uploaded_files, workspace_target_path=upload_data.get("workspace_target_path"))
-        bind_manifest = build_upload_manifest(uploaded_files)
+        bind_manifest = build_upload_manifest(selected_resources)
         with httpx.Client(timeout=1800.0) as client:
             bind_response = client.post(
                 f"{api_base_url}/api/v1/ontology-builder/resources/bind",
