@@ -30,7 +30,9 @@ python ../../bin/ontology-builder.py auth status
 2. 如果返回结果显示浏览器未成功打开，再把返回的 `client_code_url` 展示给用户手动打开。
 3. 让用户登录 OntologyStudio 并复制 client code。
 4. 用户提供 code 后，不要写入任何本地文件、`.env` 或 shell profile。
-5. 将 code 放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量；禁止在工作笔记、产物文件或对用户输出中展示原始 code。
+5. 将用户提供的原始 code 原样放入当前命令会话的环境变量 `ONTOLOGY_STUDIO_CLIENT_CODE`，后续命令直接读取环境变量。
+6. 执行命令时，必须使用原始 code；不要把原始 code 替换成 `<SECRET_CODE>`、`<TOKEN>` 或任何其它占位符后再执行。
+7. 不要在工作笔记、产物文件或对用户可见的自然语言输出中展示原始 code；如需排障，只能展示脱敏摘要，不能展示全文。
 
 示例：
 
