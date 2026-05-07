@@ -1,0 +1,434 @@
+{
+  "classmate": [
+    {
+      "id": "system",
+      "name": "System",
+      "description": "Represents a complete software system as the highest boundary.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture system-level boundary information: system goals, covered business domains, external system boundaries, global constraints, and governance scope."
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "name": "Project",
+      "description": "Represents an independent engineering unit inside a system.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture project-level information: project responsibilities, service boundaries, key upstream/downstream dependencies, and deployment/maintenance ownership boundaries."
+        }
+      ]
+    },
+    {
+      "id": "module",
+      "name": "Module",
+      "description": "Represents a stable implementation unit inside a project.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture module-level information: module responsibilities, core capabilities, input/output business objects, and collaboration with other modules."
+        }
+      ]
+    },
+    {
+      "id": "business_object",
+      "name": "BusinessObject",
+      "description": "Business semantic subject directly processed by the system.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture business-object semantics: business definition, key identifying elements, lifecycle highlights, and semantic distinctions from other objects."
+        }
+      ]
+    },
+    {
+      "id": "business_process",
+      "name": "BusinessProcess",
+      "description": "Stable process unit that acts on business objects and drives their creation, change, validation, routing, termination, or recovery within a business context.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Use a concrete business action or process-unit name for display and reference. Prefer names such as 'Create Order', 'Approve Order', 'Allocate Inventory', or 'Confirm Receipt'. Avoid overly broad stage names such as 'Order Management', 'Inbound Process', or other end-to-end flow labels."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business meaning of the process unit. State which business object it acts on, what business change it performs, and where its responsibility starts and ends. Do not repeat the name and do not expand into a long end-to-end process narrative."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture process semantics: trigger conditions, target business object, key preconditions, main business rules, produced or consumed artifacts, state changes, and success or failure outcomes."
+        }
+      ]
+    },
+    {
+      "id": "source_artifact",
+      "name": "SourceArtifact",
+      "description": "Stable information carrier referenced or produced during processing.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture artifact semantics: purpose, source and destination, key information carried, and creation/update timing."
+        }
+      ]
+    },
+    {
+      "id": "api_endpoint",
+      "name": "APIEndpoint",
+      "description": "Stable API contract endpoint that exposes or consumes business capabilities across module, application, or integration boundaries.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical endpoint name used for display and reference. Normalize the OpenAPI summary into a stable business-facing endpoint name instead of using the raw path as the primary display name."
+        },
+        {
+          "property_key": "summary",
+          "required": true,
+          "note": "Preserve the original OpenAPI summary from the Apifox index so the ontology can serve as a fast API contract index."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Integrated business-facing endpoint description distilled from the Apifox operation definition. Explain the business capability and boundary without merely repeating the summary or raw path."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Use only when preserving longer operation context is helpful for fast reuse, such as key request or response semantics, important constraints, or a compact copy of the operation text."
+        },
+        {
+          "property_key": "path",
+          "required": true,
+          "note": "Canonical API route template from OpenAPI, such as '/outbound/wms-pick-suggest/rebuild/by-task/{taskId}'."
+        },
+        {
+          "property_key": "method",
+          "required": true,
+          "note": "HTTP operation verb from OpenAPI such as GET, POST, PUT, DELETE, or PATCH."
+        },
+        {
+          "property_key": "openapi_operation_ref",
+          "required": true,
+          "note": "Stable local reference to the concrete Apifox operation definition, including file path and method fragment, such as 'apifox/project-4853761-wms-3.0/paths/_wms_outbound_wms-pick-suggest_rebuild_by-task_%7BtaskId%7D.json#post'."
+        },
+        {
+          "property_key": "api_level",
+          "required": false,
+          "note": "API abstraction layer derived from the Apifox tag and path convention. Use 'level1' for atomic backend APIs that mainly expose raw record fields such as ids, codes, and statuses; use 'level2' for BAM/BFF APIs that expose enriched read models, display names, and aggregated context."
+        },
+        {
+          "property_key": "api_audience",
+          "required": false,
+          "note": "API audience boundary. Use 'internal' for internal WMS APIs used by internal services, apps, or BFF layers; use 'public' for external-facing APIs intended for customers or partners. This property is independent from api_level."
+        }
+      ]
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "description": "Lifecycle phase of an object or process.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture state semantics: state definition, entry conditions, executable actions, and allowed next states."
+        }
+      ]
+    },
+    {
+      "id": "rule",
+      "name": "Rule",
+      "description": "Stable judgment or constraint unit for validation and decisions.",
+      "business_ontology_properties_list": [
+        {
+          "property_key": "name",
+          "required": true,
+          "note": "Canonical business name used for display and reference. Do not use technical IDs, paths, table names, or implementation details."
+        },
+        {
+          "property_key": "description",
+          "required": true,
+          "note": "Defines the semantic boundary and business definition of the node. Do not repeat name and do not include process steps."
+        },
+        {
+          "property_key": "content",
+          "required": false,
+          "note": "Capture rule semantics: rule objective, decision conditions, constrained objects, post-hit actions, and exceptions."
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "source": "business_object",
+      "target": "business_object",
+      "relationtype": ["action", "composition", "dependency", "flow", "mapping", "ownership"],
+      "description": "A business object may be structurally composed of another business object.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "rule",
+      "target": "business_object",
+      "relationtype": ["constraint"],
+      "description": "A rule constrains, validates, or defines the valid conditions of a business object.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_object",
+      "target": "source_artifact",
+      "relationtype": ["mapping"],
+      "description": "A business object maps to source artifacts that carry its information.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_object",
+      "target": "state",
+      "relationtype": ["ownership"],
+      "description": "A business object belongs to or is currently under a state.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "api_endpoint",
+      "target": "source_artifact",
+      "relationtype": ["mapping"],
+      "description": "An API endpoint may map to controller code, client code, gateway configuration, interface documentation, or integration evidence artifacts.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "api_endpoint",
+      "target": "rule",
+      "relationtype": ["dependency"],
+      "description": "An API endpoint may depend on rules for request validation, routing decisions, eligibility checks, or rejection behavior.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "api_endpoint",
+      "target": "business_process",
+      "relationtype": ["action"],
+      "description": "An API endpoint may trigger, expose, or encapsulate a business process as an interaction boundary.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "api_endpoint",
+      "target": "business_object",
+      "relationtype": ["query", "mutate", "dependency"],
+      "description": "An API endpoint may query a primary business object, mutate a primary business object, or depend on additional business objects as request context, lookup context, or operational prerequisites.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "module",
+      "target": "api_endpoint",
+      "relationtype": ["action"],
+      "description": "A module may expose, proxy, implement, or consume an API endpoint.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_process",
+      "target": "business_process",
+      "relationtype": ["composition", "dependency", "flow"],
+      "description": "A business process may be decomposed into sub-processes, depend on another process as a prerequisite, or flow into the next process as part of an end-to-end business chain.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_process",
+      "target": "business_object",
+      "relationtype": ["action", "dependency", "flow"],
+      "description": "A business process acts on a business object.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_process",
+      "target": "rule",
+      "relationtype": ["dependency"],
+      "description": "A business process depends on rules for execution or decision logic.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_process",
+      "target": "source_artifact",
+      "relationtype": ["action", "mapping"],
+      "description": "A business process creates, consumes, validates, updates, or is evidenced by source artifacts.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "rule",
+      "target": "source_artifact",
+      "relationtype": ["mapping"],
+      "description": "A rule may be evidenced by or directly mapped to source artifacts that encode or document its logic.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "business_process",
+      "target": "state",
+      "relationtype": ["flow"],
+      "description": "A business process drives or participates in state progression.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "module",
+      "target": "business_object",
+      "relationtype": ["action"],
+      "description": "A module acts on a business object from implementation side.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "module",
+      "target": "business_process",
+      "relationtype": ["action"],
+      "description": "A module carries or implements a business process.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "project",
+      "target": "module",
+      "relationtype": ["composition"],
+      "description": "A project is composed of modules.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "state",
+      "target": "rule",
+      "relationtype": ["dependency"],
+      "description": "A state depends on rules for transition or validation semantics.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    },
+    {
+      "source": "system",
+      "target": "project",
+      "relationtype": ["composition"],
+      "description": "A system is composed of projects.",
+      "business_ontology_relationship_properties_list": [
+        {"property_key": "relation_name", "required": true},
+        {"property_key": "description", "required": false}
+      ]
+    }
+  ]
+}

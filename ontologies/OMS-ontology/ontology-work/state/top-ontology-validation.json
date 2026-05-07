@@ -1,0 +1,6 @@
+{
+  "ok": true,
+  "top_ontology_path": "ontology-work/outputs/top-ontology.json",
+  "rule_source": "OntologyStudio/codex-api top ontology content_json save contract",
+  "errors": []
+}

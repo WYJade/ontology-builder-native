@@ -51,9 +51,7 @@ Thumbs.db
 *.wmv
 
 # Runtime workspace artifacts
-ontology-work/
-ontologies/*
-!ontologies/.gitkeep
+# ontology-work/ and ontologies/* are now tracked for this user's workflow
 .venv/
 __pycache__/
 *.egg-info/
